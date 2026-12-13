@@ -638,10 +638,17 @@ long c_player_profile_interface::get_total_achievement_value() const
     return total;
 }
 
-// the debug override that unlocks every hidden unlockable; off in this build
+// Fork change: every hidden unlockable (all armor permutations, including
+// Recon, Bungie, community, skull-tier and achievement pieces) is unlocked
+// by default on PC. No toggle: this fork simply ships with everything open.
+// The retail Xbox 360 build keeps the original locked behavior.
 static __forceinline bool c_player_profile_unlock_all_hidden_unlockables()
 {
+#if !defined(_XBOX) || defined(__clang__)
+    return true;
+#else
     return false;
+#endif
 }
 
 static __forceinline bool c_player_profile_ui_controller_test_flag(long controller_index, long bit)
