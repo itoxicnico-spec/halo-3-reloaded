@@ -109,6 +109,8 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
     { k_section_display, "crosshair_position", "HALO3_CROSSHAIR_POSITION", k_kind_choice, 1, 0, 0,
       k_crosshair_positions, "lowered",
       "first-person crosshair position: lowered (Halo 3's own) or centered" },
+    { k_section_display, "skull_visor", "HALO3_SKULL_VISOR", k_kind_flag, 1, 0, 0, 0, "0",
+      "fork option: 1 carves an original skull into the EVA helmet visor; 0 is the retail visor" },
     { k_section_audio, "backend", "HALO3_AUDIO_BACKEND", k_kind_text, 0, 0, 0, 0, "auto",
       "auto (the system's sound), null (no sound), pulse, alsa or pipe (Linux), wasapi or winmm (Windows)" },
     { k_section_audio, "microphone", "HALO3_MIC_DEVICE", k_kind_text, 1, 0, 0, 0, "off",
@@ -198,7 +200,8 @@ static int exported(int setting)
            setting != PORT_SETTING_DRAW_DISTANCE && setting != PORT_SETTING_ANISOTROPY &&
            setting != PORT_SETTING_SHADOW_RES && setting != PORT_SETTING_SPLITSCREEN_QUALITY &&
            setting != PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD && setting != PORT_SETTING_FIELD_OF_VIEW &&
-           setting != PORT_SETTING_CROSSHAIR_POSITION && setting != PORT_SETTING_MIC_DEVICE &&
+           setting != PORT_SETTING_CROSSHAIR_POSITION &&
+           setting != PORT_SETTING_SKULL_VISOR && setting != PORT_SETTING_MIC_DEVICE &&
            (setting < PORT_SETTING_VOLUME_MASTER || setting > PORT_SETTING_VOLUME_VOICE_CHAT) &&
            setting != PORT_SETTING_COOP_4P && setting != PORT_SETTING_BOT_BACKFILL &&
            setting != PORT_SETTING_CUSTOM_BOTS && setting != PORT_SETTING_BOT_TELEMETRY &&
@@ -1455,6 +1458,8 @@ static int flag_now(int setting, int fallback)
 }
 
 PORT_MS_ABI int port_config_hd_text(void) { return flag_now(PORT_SETTING_HD_TEXT, 1); }
+
+PORT_MS_ABI int port_config_skull_visor(void) { return flag_now(PORT_SETTING_SKULL_VISOR, 0); }
 
 PORT_MS_ABI float port_config_draw_distance(void)
 {
