@@ -6,17 +6,20 @@ every player supplies their own disc data as usual.
 
 ## Design
 
-A bone-white skull carved/etched into the EVA helmet's big visor,
-battle-scuffed, original artwork drawn from primitive shapes for this
-fork (`skull_visor_art.h`, 256x256 alpha mask: 255 = bone, 0 = visor).
-Emile-inspired in concept only; nothing traced or copied.
+A glowing icy blue/cyan skull visible inside the EVA helmet's big
+visor: deep blue/violet glass, dark hollow eye sockets and nose
+cavity, defined cheekbones, teeth along the bottom, frosty ethereal
+glow. Original artwork created for this fork in that style
+(`skull_visor_art.h`, 256x256 palette-indexed RGBA texture, 128-color
+palette, alpha 240 so a hint of visor sheen can show through).
+No reference image or game asset was copied or traced.
 
 ## What is implemented
 
 - Opt-in setting, retail default off, following CONTRIBUTING.md:
   `[display] skull_visor` / `HALO3_SKULL_VISOR`, live, default `0`,
   getter `port_config_skull_visor()` in `port_config.{h,c}`.
-- The original skull mask artwork, ready to composite.
+- The original glowing-skull visor artwork, ready to composite.
 - Unlock-all armor (separate branch/PR) makes EVA available to equip.
 
 ## Why there is no new armor permutation entry
@@ -47,8 +50,9 @@ uploaded or committed.
 
 Next step with a local build + disc: log bitmap tag names as textures
 load, find the EVA visor bitmap, then composite
-`k_skull_visor_mask` over it (bone-white, slight alpha so the visor
-sheen shows through) gated on `port_config_skull_visor()`, and tune
+`k_skull_visor_pixels`/`k_skull_visor_palette` over it (alpha 240 so
+a hint of visor sheen shows through) gated on
+`port_config_skull_visor()`, and tune
 placement/scale to the visor UVs. Then verify in the appearance
 preview and in-game, screenshots per CONTRIBUTING.md.
 
@@ -58,5 +62,6 @@ preview and in-game, screenshots per CONTRIBUTING.md.
 2. Set `skull_visor = 1` in halo3.ini (or `HALO3_SKULL_VISOR=1`).
 3. Equip the EVA helmet (unlocked by the unlock-all change).
 4. Check the appearance preview, then in-game third person/theater:
-   skull centered on the visor, scuffs visible, no stretching.
+   glowing blue skull centered on the visor, sockets/teeth readable,
+   no stretching.
 5. Set it back to `0`: retail visor returns, nothing else changes.

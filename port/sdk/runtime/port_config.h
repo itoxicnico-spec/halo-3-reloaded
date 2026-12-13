@@ -151,7 +151,7 @@ PORT_MS_ABI int port_config_splitscreen_full_quality(void); // 0 original consol
 PORT_MS_ABI int port_config_splitscreen_symmetric_hud(void); // 0 retail TV overscan, 1 symmetric per viewport
 PORT_MS_ABI float port_config_field_of_view(void); // the player's view in degrees: 70 (Halo 3's own) .. 90
 PORT_MS_ABI int port_config_centered_crosshair(void); // 0 lowered (Halo 3's own), 1 centered
-PORT_MS_ABI int port_config_skull_visor(void); // fork: 0 retail visor, 1 original skull carved into the EVA visor
+PORT_MS_ABI int port_config_skull_visor(void); // fork: 0 retail visor, 1 original glowing skull in the EVA visor
 PORT_MS_ABI int port_config_coop_4p(void);     // 1 on, 0 off
 PORT_MS_ABI int port_config_vibration(void);   // controller rumble strength: 0 (off) .. 100 percent
 // The volume settings: 0 (off) .. 100 percent of `setting` (one of PORT_SETTING_VOLUME_*).
