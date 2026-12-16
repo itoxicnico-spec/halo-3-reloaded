@@ -460,13 +460,13 @@ void visor_write(const s_visor_material &visor, long color)
 
 extern "C" bool render_mesh_visor_color_prepare(const s_part *part, const geometry_material *materials)
 {
-    // The visor colour: chosen in Settings > Appearance > Colors with Extra Cosmetics on; off, every visor keeps (or
+    // The visor colour: chosen in Settings > Appearance > Colors with Custom Cosmetics on; off, every visor keeps (or
     // gets back) its own gold.
     if (!part || !materials)
         return false;
     static long s_color = 0, s_calls = 0;
     if ((s_calls++ & 255) == 0) // the settings, now and then: they take the settings' lock
-        s_color = extra_cosmetics_enabled() ? modern_armory_visor_color() : 0;
+        s_color = custom_cosmetics_enabled() ? modern_armory_visor_color() : 0;
     if (s_color == 0 && g_visor_applied == 0)
         return false; // gold, as Halo 3 draws it: nothing changed
     const long color = s_color;

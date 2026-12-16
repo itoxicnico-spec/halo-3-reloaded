@@ -1767,7 +1767,7 @@ extern "C" void modern_armory_screen_render_end(const rectangle2d *window_bounds
         armory_draw(armory_canvas(window_bounds), v);
 }
 
-// The Visor Color row of Settings > Appearance > Colors (Extra Cosmetics, start_menu_settings_appearance_colors.cpp):
+// The Visor Color row of Settings > Appearance > Colors (Custom Cosmetics, start_menu_settings_appearance_colors.cpp):
 // drawn under Halo 3's colour rows, in their place and size, after the pane's widgets.
 s_appearance_visor_row g_appearance_visor_row;
 

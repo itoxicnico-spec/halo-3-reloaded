@@ -27,7 +27,7 @@ enum {
 
 /* Whether a custom helmet is chosen and its file is valid (read once; the setting needs a restart). */
 int port_custom_helmet_enabled(void);
-/* Whether they are offered and drawn now: loaded, and [display] extra_cosmetics on (live). */
+/* Whether they are offered and drawn now: loaded, and [display] custom_cosmetics on (live). */
 int port_custom_helmet_shown(void);
 
 /* Measures the retail helmet's mesh as a resource page is converted (every buffer in host order and of the sizes

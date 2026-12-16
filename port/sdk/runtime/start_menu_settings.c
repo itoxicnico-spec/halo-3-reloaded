@@ -60,7 +60,7 @@ static const port_setting_descriptor k_gameplay_rows[] = {
       { "0", "25", "50", "75", "100" }, { "Off", "25%", "50%", "75%", "100%" } },
     { PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD, "Split-Screen HUD Margins", "Symmetric gives each player equal margins. Retail TV uses the outer edges of the display.",
       { "0", "1" }, { "Retail TV", "Symmetric" } },
-    { PORT_SETTING_EXTRA_COSMETICS, "Extra Cosmetics",
+    { PORT_SETTING_CUSTOM_COSMETICS, "Custom Cosmetics",
       "On: every armor piece is unlocked, the custom helmets of data\\custom_armor are in the Armory, and you see other players' custom helmets. Off: Halo 3's own armor; custom helmets show as the default helmet.",
       { "0", "1" }, { "Off", "On" } },
     { PORT_SETTING_MODERN_ARMORY, "Modern Armory",

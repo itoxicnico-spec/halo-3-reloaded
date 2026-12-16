@@ -1062,7 +1062,7 @@ static __forceinline s_window_manager_screen_render_data *window_manager_screen_
 // PC: Settings > Appearance > Model drawn as the Modern Armory (start_menu_settings_appearance_model.cpp)
 extern "C" bool modern_armory_screen_render_begin(long screen_name, const rectangle2d *window_bounds);
 extern "C" void modern_armory_screen_render_end(const rectangle2d *window_bounds);
-// PC: Settings > Appearance > Colors' Visor Color row (Extra Cosmetics)
+// PC: Settings > Appearance > Colors' Visor Color row (Custom Cosmetics)
 extern "C" void appearance_colors_visor_render(long screen_name, const rectangle2d *window_bounds);
 #endif
 

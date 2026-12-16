@@ -5,7 +5,7 @@
 extern "C" int PORT_MS_ABI port_config_custom_helmet(char *out, unsigned long capacity);
 extern "C" unsigned int PORT_MS_ABI port_storage_data_read(const char *name, void *buffer, unsigned int capacity,
                                                            unsigned int *size);
-extern "C" int PORT_MS_ABI port_config_extra_cosmetics(void);
+extern "C" int PORT_MS_ABI port_config_custom_cosmetics(void);
 extern "C" void PORT_MS_ABI port_write_error(const char *text);
 extern "C" int port_storage_data_file(const char *name, char host_path[1024]);
 extern "C" unsigned long port_host_list_directory(const char *path,
@@ -238,11 +238,11 @@ int port_custom_helmet_enabled(void)
     return s_helmet_count != 0;
 }
 
-// Whether the extra helmets are offered and drawn now: loaded, and Extra Cosmetics on (live). Off, every extra helmet
+// Whether the extra helmets are offered and drawn now: loaded, and Custom Cosmetics on (live). Off, every extra helmet
 // choice, the player's own and other players', is treated as no choice: the default helmet.
 int port_custom_helmet_shown(void)
 {
-    return port_config_extra_cosmetics() && port_custom_helmet_enabled();
+    return port_config_custom_cosmetics() && port_custom_helmet_enabled();
 }
 
 extern "C" int PORT_MS_ABI port_custom_helmet_available(void)

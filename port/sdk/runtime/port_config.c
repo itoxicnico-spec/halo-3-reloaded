@@ -112,11 +112,11 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
       "first-person crosshair position: lowered (Halo 3's own) or centered" },
     { k_section_display, "unlock_all_armor", "HALO3_UNLOCK_ALL_ARMOR", k_kind_flag, 1, 0, 0, 0, "0",
       "1: every armor piece can be chosen; 0: armor is earned as in Halo 3" },
-    { k_section_display, "extra_cosmetics", "HALO3_EXTRA_COSMETICS", k_kind_flag, 1, 0, 0, 0, "0",
+    { k_section_display, "custom_cosmetics", "HALO3_CUSTOM_COSMETICS", k_kind_flag, 1, 0, 0, 0, "0",
       "1: every armor piece can be chosen, the custom helmets are in the helmet list and other players' are seen;\n"
       "0: Halo 3's own armor, and every custom helmet is seen as the default helmet" },
     { k_section_display, "custom_helmet", "HALO3_CUSTOM_HELMET", k_kind_text, 0, 0, 0, 0, "all",
-      "which custom helmets extra_cosmetics offers: all (every folder of data/custom_armor holding helmet.h3armor,\n"
+      "which custom helmets custom_cosmetics offers: all (every folder of data/custom_armor holding helmet.h3armor,\n"
       "at most twenty, in name order), off, or folders separated by commas" },
     { k_section_display, "modern_armory", "HALO3_MODERN_ARMORY", k_kind_flag, 1, 0, 0, 0, "0",
       "1: the armor screen has bumper and left/right controls, a camera that follows the piece and a bigger preview; 0: Halo 3's own" },
@@ -217,7 +217,7 @@ static int exported(int setting)
            setting != PORT_SETTING_CUSTOM_BOTS && setting != PORT_SETTING_BOT_TELEMETRY &&
            setting != PORT_SETTING_UPNP && setting != PORT_SETTING_LOBBY_FRIENDS &&
            setting != PORT_SETTING_UNLOCK_ALL_ARMOR && setting != PORT_SETTING_CUSTOM_HELMET &&
-           setting != PORT_SETTING_EXTRA_COSMETICS &&
+           setting != PORT_SETTING_CUSTOM_COSMETICS &&
            setting != PORT_SETTING_MODERN_ARMORY && setting != PORT_SETTING_VISOR_COLOR;
 }
 
@@ -1533,11 +1533,11 @@ PORT_MS_ABI int port_config_centered_crosshair(void)
     return same(value, "centered") ? 1 : 0;
 }
 
-PORT_MS_ABI int port_config_extra_cosmetics(void) { return flag_now(PORT_SETTING_EXTRA_COSMETICS, 0); }
+PORT_MS_ABI int port_config_custom_cosmetics(void) { return flag_now(PORT_SETTING_CUSTOM_COSMETICS, 0); }
 
 PORT_MS_ABI int port_config_unlock_all_armor(void)
 {
-    return flag_now(PORT_SETTING_UNLOCK_ALL_ARMOR, 0) || port_config_extra_cosmetics();
+    return flag_now(PORT_SETTING_UNLOCK_ALL_ARMOR, 0) || port_config_custom_cosmetics();
 }
 
 PORT_MS_ABI int port_config_modern_armory(void) { return flag_now(PORT_SETTING_MODERN_ARMORY, 0); }

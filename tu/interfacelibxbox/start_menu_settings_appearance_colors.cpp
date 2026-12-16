@@ -393,7 +393,7 @@ static __forceinline long start_menu_settings_appearance_colors_color_index(c_gu
 #include "cseries/cseries.h"
 extern "C" void port_write_error(const char *text);
 
-// PC: the Visor Color row (Extra Cosmetics; interface/modern_armory_setting.h). Halo 3's colour list keeps the focus:
+// PC: the Visor Color row (Custom Cosmetics; interface/modern_armory_setting.h). Halo 3's colour list keeps the focus:
 // Down from its last row moves onto the Visor Color row, Up moves back, Left/Right (or LT/RT anywhere on the pane)
 // change the colour, saved in halo3.ini. The row is drawn under the last colour row, in its size.
 static bool g_visor_row_focused = false;
@@ -402,7 +402,7 @@ static void appearance_colors_visor_layout(c_gui_screen_widget *screen)
 {
     s_appearance_visor_row row = g_appearance_visor_row;
     row.visible = false;
-    c_gui_widget *list = extra_cosmetics_enabled() ? screen->get_child_widget(_gui_list_widget, 0x1012f) : 0;
+    c_gui_widget *list = custom_cosmetics_enabled() ? screen->get_child_widget(_gui_list_widget, 0x1012f) : 0;
     if (!list)
         g_visor_row_focused = false;
     c_gui_widget *first = 0, *last = 0, *before_last = 0;
@@ -439,7 +439,7 @@ static void appearance_colors_visor_layout(c_gui_screen_widget *screen)
 
 static bool appearance_colors_visor_input(c_gui_screen_widget *screen, const c_controller_input_message *message)
 {
-    if (!extra_cosmetics_enabled())
+    if (!custom_cosmetics_enabled())
         return false;
     const long event_type = message->get_event_type();
     const long component = message->get_component();

@@ -33,15 +33,15 @@ static __forceinline bool modern_armory_setting_enabled()
     return port_config_modern_armory() != 0;
 }
 
-// [display] extra_cosmetics (live; Start Menu > Settings > Gameplay / HUD): off by default, Halo 3's own armor. On,
+// [display] custom_cosmetics (live; Start Menu > Settings > Gameplay / HUD): off by default, Halo 3's own armor. On,
 // every armor piece is unlocked, the custom helmets are offered and seen on other players, and Settings > Appearance >
 // Colors has a Visor Color row under Halo 3's colour rows (start_menu_settings_appearance_colors.cpp), the visor's
 // colour on this PC (render_mesh.cpp).
-extern "C" int __cdecl port_config_extra_cosmetics(void);
+extern "C" int __cdecl port_config_custom_cosmetics(void);
 
-static __forceinline bool extra_cosmetics_enabled()
+static __forceinline bool custom_cosmetics_enabled()
 {
-    return port_config_extra_cosmetics() != 0;
+    return port_config_custom_cosmetics() != 0;
 }
 
 // The Visor Color row as the colours pane lays it out (its update) and the window manager draws it after the pane's
