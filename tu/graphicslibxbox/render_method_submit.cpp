@@ -1,5 +1,8 @@
 // graphicslibxbox/render_method_submit.obj: from the records 0x16ff90 0x170020 0x1711d0 0x1712d0 0x1713f0 0x171508 0x1717a0 0x1718e0 0x171968 0x171f30 0x1722f0 0x172b88 0x172fa8 0x173228 0x1732d8 0x173350 0x173558 0x174830 0x174950 0x174a28 0x174ac0 0x174bf0 0x17a320 0x17a4d8 0x185ff0 0x44e008 0x457368 0x4574c0 0x4579c8 0x457ba0 0x458438 0x45a5f0 0x48d2e0 0x48d3c0
 #include "rasterizer/rasterizer_main_globals.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "render/render_custom_helmet.h"
+#endif
 #include "rasterizer/rasterizer_device_states.h"
 #include "render/views/player_view_types.h"
 #include "rasterizer/rasterizer_implicit_geometry.h"
@@ -292,6 +295,17 @@ struct s_mesh;
 bool render_method_submit_set_texture(long sampler, long bitmap_group_index, long bitmap_index)
 {
     bool result = false;
+#if !defined(_XBOX) || defined(__clang__)
+    {
+        // the extra helmet's own textures in place of its borrowed material's (render/render_custom_helmet.h)
+        c_rasterizer_texture_ref custom;
+        if (render_mesh_custom_helmet_texture(bitmap_group_index, &custom))
+        {
+            c_rasterizer::set_sampler_texture(sampler, custom);
+            return true;
+        }
+    }
+#endif
     if (bitmap_group_index != -1 && bitmap_index != -1)
     {
         c_rasterizer_texture_ref texture_ref;
@@ -532,7 +546,12 @@ extern "C" void render_method_submit_draw_mesh_part(unsigned __int64 p0, const s
     int mode, unsigned long *selection, const geometry_material *materials)
 {
     bool submitted = false;
+#if !defined(_XBOX) || defined(__clang__)
+    const bool recolored = render_mesh_visor_color_prepare(part, materials); // its constants are not the cached ones
+    if (!selection && !recolored && !render_mesh_part_uses_custom_helmet(geometry, mesh)) // its buffers are not the cached ones
+#else
     if (!selection)
+#endif
         submitted = render_method_submit_try_submit_cached(&g_rasterizer_xenon_memory, p0, geometry, mesh, part, mode, materials);
     if (!submitted)
     {
@@ -643,6 +662,16 @@ extern "C" bool render_method_submit_set_bitmap_texture(D3DDevice *device, s_ras
     long tag_index, long bitmap_index)
 {
     bool bound = false;
+#if !defined(_XBOX) || defined(__clang__)
+    {
+        c_rasterizer_texture_ref custom; // the extra helmet's own (render/render_custom_helmet.h)
+        if (render_mesh_custom_helmet_texture(tag_index, &custom))
+        {
+            render_method_submit_set_device_texture(device, sampler, custom);
+            return true;
+        }
+    }
+#endif
     if (tag_index != -1 && bitmap_index != -1)
     {
         c_rasterizer_texture_ref texture_ref;

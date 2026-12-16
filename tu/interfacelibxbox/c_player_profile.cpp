@@ -1,4 +1,7 @@
 #include "interface/user_interface_controller_globals.h"
+#if !defined(_XBOX) || defined(__clang__)
+#include "render/render_custom_helmet.h"
+#endif
 // interfacelibxbox/c_player_profile.obj: from the records 0x8a590 0x8a6f0 0x47c7a8 0x47c8a0 0x47c928 0x47c9b0 0x47ca38 0x47caa0 0x47cb08 0x47cb70 0x47cbd8 0x47cc40 0x47cca8 0x47cd10 0x47cd78 0x47cde0 0x47ce60 0x47ced0 0x47cf80 0x47d080 0x47d0e8 0x47d1a0 0x47d208 0x47d270 0x47d2f8 0x47d360 0x47d3c0 0x47d4e0 0x47d548 0x47d5b0 0x47d618 0x47d698 0x47d7a0 0x47d8a0 0x47d988 0x47da50 0x47db28 0x47dc18 0x47dd08 0x47dd70 0x47ddd8 0x47de40 0x47dea8 0x47df40 0x47dfe8 0x47e070 0x47e4f8 0x47e5a8 0x47e968
 // @compiler xdk6130
 // @flags /TP /O2 /Oc
@@ -106,6 +109,7 @@
 #include "networking/logic/network_session_interface.h"
 #include "networking/online/online_achievements.h"
 #include "interface/c_player_profile_externs.h"
+#include "interface/armor_unlock_setting.h"
 struct s_code { union { wchar_t text[4]; __int64 bits; }; };
 
 
@@ -450,6 +454,11 @@ void c_player_profile_interface::set_emblem_info(const s_emblem_info *info, bool
 char c_player_profile_interface::get_model_customization_selection(e_player_model_choice model, long part) const
 {
     char result = 0;
+#if !defined(_XBOX) || defined(__clang__)
+    // the extra helmets (render/render_custom_helmet.h): past the Spartan's last
+    if (model == 0 && part == 0 && custom_helmet_for_choice(customization.model_customization_selections[0][0]) >= 0)
+        return customization.model_customization_selections[0][0];
+#endif
     s_multiplayer_customized_model_character *model_character = get_multiplayer_customized_model_character(model);
     if (model_character && model >= 0 && (unsigned long)model < 2 && part >= 0 && part < model_character->regions.count()) {
         s_multiplayer_customized_model_region *selection = &((s_multiplayer_customized_model_region *)model_character->regions.address)[part];
@@ -475,6 +484,14 @@ char c_player_profile_interface::get_model_customization_selection(e_player_mode
 
 void c_player_profile_interface::set_model_customization_selection(e_player_model_choice model, long part, char choice, bool dirty)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    if (model == 0 && part == 0 && custom_helmet_for_choice(choice) >= 0)
+    {
+        dirty_or(dirty && customization.model_customization_selections[0][0] != choice);
+        customization.model_customization_selections[0][0] = choice;
+        return;
+    }
+#endif
     s_multiplayer_customized_model_character *model_character = get_multiplayer_customized_model_character(model);
     if (model_character && model >= 0 && (unsigned long)model < 2 && part >= 0 && part < model_character->regions.count()) {
         s_multiplayer_customized_model_region *selection = &((s_multiplayer_customized_model_region *)model_character->regions.address)[part];
@@ -638,10 +655,11 @@ long c_player_profile_interface::get_total_achievement_value() const
     return total;
 }
 
-// the debug override that unlocks every hidden unlockable; off in this build
+// the debug override that unlocks every hidden unlockable; off in the retail build
+// PC: the Unlock All Armor setting (interface/armor_unlock_setting.h), off by default.
 static __forceinline bool c_player_profile_unlock_all_hidden_unlockables()
 {
-    return false;
+    return armor_unlock_setting_enabled();
 }
 
 static __forceinline bool c_player_profile_ui_controller_test_flag(long controller_index, long bit)

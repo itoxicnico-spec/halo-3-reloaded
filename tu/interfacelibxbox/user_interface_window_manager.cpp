@@ -1058,6 +1058,14 @@ static __forceinline s_window_manager_screen_render_data *window_manager_screen_
 {
     return screen->m_render_data.valid() ? &screen->m_render_data : 0;
 }
+#if !defined(_XBOX) || defined(__clang__)
+// PC: Settings > Appearance > Model drawn as the Modern Armory (start_menu_settings_appearance_model.cpp)
+extern "C" bool modern_armory_screen_render_begin(long screen_name, const rectangle2d *window_bounds);
+extern "C" void modern_armory_screen_render_end(const rectangle2d *window_bounds);
+// PC: Settings > Appearance > Colors' Visor Color row (Extra Cosmetics)
+extern "C" void appearance_colors_visor_render(long screen_name, const rectangle2d *window_bounds);
+#endif
+
 // @address 0x47f168 window_manager_render_window
 extern "C" void window_manager_render_window(
     c_window_manager *window_manager, e_window_index window_index, long user_index, const rectangle2d *window_bounds, bool is_screenshot)
@@ -1067,6 +1075,9 @@ extern "C" void window_manager_render_window(
     c_window_manager *stacks = window_manager;
     long screen_indices[10];
     long screen_count = 0;
+#if !defined(_XBOX) || defined(__clang__)
+    long screen_names[10];
+#endif
     {
         s_font_cache_thread_state font_lock;
         font_cache_lock(&font_lock);
@@ -1075,7 +1086,12 @@ extern "C" void window_manager_render_window(
         for (long screen_position = 0; screen_position < screenCount(stacks, window_index); screen_position++) {
             c_gui_screen_widget *screen = stacks->m_screens[window_index][screen_position];
             if (screen)
+            {
+#if !defined(_XBOX) || defined(__clang__)
+                screen_names[screen_count] = screen->m_name;
+#endif
                 screen_indices[screen_count++] = screen->get_screen_index();
+            }
         }
         font_cache_unlock(&font_lock);
     }
@@ -1107,15 +1123,27 @@ extern "C" void window_manager_render_window(
             user_interface_get_projection_plane_distances(&near_plane, &camera_distance, &far_plane);
             near_plane -= camera_distance;
             far_plane -= camera_distance;
+#if !defined(_XBOX) || defined(__clang__)
+            const bool armory = modern_armory_screen_render_begin(screen_names[screen_index], window_bounds);
+#endif
             for (long entry_index = 0; entry_index < entry_count; entry_index++) {
                 s_window_manager_render_list_entry *entry = &snapshot.render_list[entry_index];
                 if (!(near_plane > entry->rendered_depth) && !(entry->rendered_depth > far_plane)) {
                     const s_gui_widget_render_data *render_data =
                         buffer.get_as_type_from_offset<const s_gui_widget_render_data>(entry->render_data_offset);
+#if !defined(_XBOX) || defined(__clang__)
+                    if (armory && render_data && render_data->type != _gui_model_widget)
+                        continue; // the armory draws the rest itself
+#endif
                     if (render_data)
                         gui_widget_render_data(user_index, render_data, window_bounds, is_screenshot);
                 }
             }
+#if !defined(_XBOX) || defined(__clang__)
+            if (armory)
+                modern_armory_screen_render_end(window_bounds);
+            appearance_colors_visor_render(screen_names[screen_index], window_bounds);
+#endif
         }
     }
     if (window_index == 4)

@@ -275,6 +275,11 @@ static const float k_model_unit_range = 1.0f;
 // @rdata 0x8202490c
 static const float k_model_distance_epsilon = 0.0001f;
 
+#if !defined(_XBOX) || defined(__clang__)
+extern "C" long g_modern_armory_object_index;
+#include "render/render_custom_helmet.h"
+#endif
+
 void c_gui_model_widget::assemble_render_data(s_gui_widget_render_data *render_data, const rectangle2d *window_bounds,
     e_controller_index local_controller_index, bool apply_translation, bool apply_scale, bool apply_rotation)
 {
@@ -343,6 +348,10 @@ void c_gui_model_widget::assemble_render_data(s_gui_widget_render_data *render_d
 
         s_gui_model_widget_render_data *model_render_data = (s_gui_model_widget_render_data *)render_data;
         model_render_data->object_index = object_index;
+#if !defined(_XBOX) || defined(__clang__)
+        g_modern_armory_object_index = object_index; // the armory's texture camera draws this object alone
+        custom_helmet_set_menu_object(object_index, custom_helmet_for_choice(m_player_appearance.model_permutations[0][0]));
+#endif
         memcpy(&model_render_data->player_appearance, &m_player_appearance, sizeof(m_player_appearance));
         model_render_data->camera_position = camera_position;
         model_render_data->camera_up = camera_up;

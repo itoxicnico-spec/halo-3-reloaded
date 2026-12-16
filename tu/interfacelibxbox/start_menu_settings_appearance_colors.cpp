@@ -387,12 +387,109 @@ static __forceinline long start_menu_settings_appearance_colors_color_index(c_gu
     return minimum(maximum(((c_gui_list_widget *)list)->get_focused_element_handle(), 0L), 31L);
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+#include "interface/modern_armory_setting.h"
+#include "interface/user_interface_sound.h"
+#include "cseries/cseries.h"
+extern "C" void port_write_error(const char *text);
+
+// PC: the Visor Color row (Extra Cosmetics; interface/modern_armory_setting.h). Halo 3's colour list keeps the focus:
+// Down from its last row moves onto the Visor Color row, Up moves back, Left/Right (or LT/RT anywhere on the pane)
+// change the colour, saved in halo3.ini. The row is drawn under the last colour row, in its size.
+static bool g_visor_row_focused = false;
+
+static void appearance_colors_visor_layout(c_gui_screen_widget *screen)
+{
+    s_appearance_visor_row row = g_appearance_visor_row;
+    row.visible = false;
+    c_gui_widget *list = extra_cosmetics_enabled() ? screen->get_child_widget(_gui_list_widget, 0x1012f) : 0;
+    if (!list)
+        g_visor_row_focused = false;
+    c_gui_widget *first = 0, *last = 0, *before_last = 0;
+    if (list)
+        for (c_gui_widget *item = gui_widget_find_child_by_name(list, _gui_list_item_widget); item;
+            item = gui_widget_get_next_list_item(item, true))
+        {
+            if (!first)
+                first = item;
+            before_last = last;
+            last = item;
+        }
+    // Halo 3's rows, in the screen's own layout (1152 x 640 about its centre): an item's bounds give its top left
+    // (x0, y0); the rows are a step apart, and the highlight bar runs from 21 left of the text to x -71.
+    if (last && before_last)
+    {
+        real_rectangle2d a, b;
+        before_last->get_current_bounds(&a);
+        last->get_current_bounds(&b);
+        const float step = b.y0 - a.y0;
+        if (step > 2.0f && step < 80.0f)
+        {
+            row.x0 = b.x0 - 21.0f;
+            row.x1 = -71.0f;
+            row.y0 = b.y0 + step;
+            row.y1 = b.y0 + step * 2.0f;
+            row.visible = row.x1 > row.x0;
+        }
+    }
+    row.focused = row.visible && g_visor_row_focused;
+    row.visor = modern_armory_visor_color();
+    g_appearance_visor_row = row;
+}
+
+static bool appearance_colors_visor_input(c_gui_screen_widget *screen, const c_controller_input_message *message)
+{
+    if (!extra_cosmetics_enabled())
+        return false;
+    const long event_type = message->get_event_type();
+    const long component = message->get_component();
+    c_gui_list_widget *list = (c_gui_list_widget *)screen->get_child_widget(_gui_list_widget, 0x1012f);
+    c_gui_widget *focused = screen->get_focused_widget();
+    c_gui_widget *parent = focused ? gui_widget_get_parent_list_widget(focused) : 0;
+    long step = 0;
+    if (event_type == _event_type_button_press && (component == 6 || component == 7))
+        step = component == 7 ? 1 : -1; // RT next, LT previous, anywhere on the pane
+    else if (g_visor_row_focused)
+    {
+        if (event_type == _event_type_tab_left || event_type == _event_type_tab_right)
+            step = event_type == _event_type_tab_right ? 1 : -1;
+        else if (event_type == _event_type_tab_up)
+        {
+            g_visor_row_focused = false;
+            ::user_interface_play_sound(_ui_sound_vertical_navigation, screen->m_core_definition.sound_override_index);
+            return true;
+        }
+        else if (event_type == _event_type_tab_down || (event_type == _event_type_button_press && component == 0))
+            return true; // the last row
+        else if (event_type == _event_type_button_press && component == 1)
+            g_visor_row_focused = false; // B: the pane closes as Halo 3's does
+        if (step == 0)
+            return false;
+    }
+    else if (event_type == _event_type_tab_down && list && parent == list &&
+        list->get_focused_item_index() == list->get_item_count(false) - 1 && g_appearance_visor_row.visible)
+    {
+        g_visor_row_focused = true;
+        ::user_interface_play_sound(_ui_sound_vertical_navigation, screen->m_core_definition.sound_override_index);
+        return true;
+    }
+    if (step == 0)
+        return false;
+    port_config_set_visor_color((int)((modern_armory_visor_color() + step + k_visor_color_count) % k_visor_color_count));
+    ::user_interface_play_sound(_ui_sound_horizontal_navigation, screen->m_core_definition.sound_override_index);
+    return true;
+}
+#endif
+
 // @address 0x4bc8d0 ?update@c_start_menu_settings_appearance_colors@@UAAXK@Z
 void c_start_menu_settings_appearance_colors::update(unsigned long current_milliseconds)
 {
     update_color_picker_enabled_state();
     update_model_widget();
     c_start_menu_pane_screen_widget::update(current_milliseconds);
+#if !defined(_XBOX) || defined(__clang__)
+    appearance_colors_visor_layout(this);
+#endif
 }
 
 // @address 0x4bc920 ?update_model_widget@c_start_menu_settings_appearance_colors@@AAAXXZ
@@ -430,6 +527,10 @@ void c_start_menu_settings_appearance_colors::update_model_widget()
 // @address 0x4bcbe0 ?handle_controller_input_message@c_start_menu_settings_appearance_colors@@UAA_NPBVc_controller_input_message@@@Z
 bool c_start_menu_settings_appearance_colors::handle_controller_input_message(const c_controller_input_message *message)
 {
+#if !defined(_XBOX) || defined(__clang__)
+    if (appearance_colors_visor_input(this, message))
+        return true;
+#endif
     bool handled = false;
     long event_type = message->get_event_type();
     long component = message->get_component();

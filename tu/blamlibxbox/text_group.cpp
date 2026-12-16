@@ -137,9 +137,23 @@ bool string_list_get_normal_string(long string_list_index, long string_id, c_sta
     return string_list_get_normal_string_by_language(string_list_index, string_id, get_current_language(), string);
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+static bool custom_helmet_text(long string_id, wchar_t *text, long capacity);
+#endif
+
 bool string_list_get_normal_string_by_language(long tag_index, long string_id, long language, c_static_wchar_string<256> *string)
 {
     bool result = false;
+#if !defined(_XBOX) || defined(__clang__)
+    {
+        wchar_t text[96];
+        if (custom_helmet_text(string_id, text, (long)(sizeof(text) / sizeof(text[0]))))
+        {
+            string->set(text);
+            return true;
+        }
+    }
+#endif
     if (tag_index != -1 && language == g_loaded_language_index) {
         c_language_pack *pack = &global_game_globals->language_packs[language];
         s_string_definition *definition = TAG_GET('unic', s_string_definition, tag_index);
@@ -153,9 +167,48 @@ bool text_group_get_string(long tag_index, long string_id, c_static_wchar_string
     return string_list_get_interface_string_by_language(tag_index, string_id, get_current_language(), string);
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+#include "render/render_custom_helmet.h"
+
+// The extra helmets' names and descriptions in the helmet list (render/render_custom_helmet.h): each folder's name in
+// capitals (underscores as spaces), and where it comes from.
+static bool custom_helmet_text(long string_id, wchar_t *text, long capacity)
+{
+    const long offset = string_id - k_custom_helmet_name_string_id;
+    if (offset < 0 || offset >= 2 * 20) // 20 extra helmets at most (port/data/custom_helmet.h)
+        return false;
+    const long helmet = offset / 2;
+    const bool name = (offset & 1) == 0;
+    char folder[64];
+    if (!port_custom_helmet_folder((int)helmet, folder, sizeof(folder)))
+        folder[0] = 0;
+    long at = 0;
+    if (!name)
+        for (const char *c = "Custom armor: "; *c && at < capacity - 1; c++)
+            text[at++] = (wchar_t)*c;
+    for (const char *c = folder; *c && at < capacity - 1; c++)
+    {
+        const char ch = *c == '_' ? ' ' : *c;
+        text[at++] = (wchar_t)(name && ch >= 'a' && ch <= 'z' ? ch - 'a' + 'A' : ch);
+    }
+    text[at] = 0;
+    return true;
+}
+#endif
+
 bool string_list_get_interface_string_by_language(long tag_index, long string_id, long language, c_static_wchar_string<1024> *string)
 {
     bool result = false;
+#if !defined(_XBOX) || defined(__clang__)
+    {
+        wchar_t text[96];
+        if (custom_helmet_text(string_id, text, (long)(sizeof(text) / sizeof(text[0]))))
+        {
+            string->set(text);
+            return true;
+        }
+    }
+#endif
     if (tag_index != -1 && language == g_loaded_language_index) {
         c_language_pack *pack = &global_game_globals->language_packs[language];
         s_string_definition *definition = TAG_GET('unic', s_string_definition, tag_index);

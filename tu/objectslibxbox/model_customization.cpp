@@ -58,6 +58,46 @@ s_multiplayer_customized_model_character *get_multiplayer_customized_model_chara
     return result;
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+#include "render/render_custom_helmet.h"
+
+// The extra helmet (render/render_custom_helmet.h): one past the Spartan's last helmet (the region the profile's first
+// selection names), while the number fits the five bits the network gives it.
+extern "C" long custom_helmet_choice(void)
+{
+    if (!port_custom_helmet_available())
+        return -1;
+    s_multiplayer_customized_model_character *model = get_multiplayer_customized_model_character(spartan);
+    if (!model || model->regions.count() < 1)
+        return -1;
+    const long count = model->regions[0].permutations.count();
+    return count > 0 && count + port_custom_helmet_count() <= 31 ? count : -1;
+}
+
+extern "C" long custom_helmet_count(void)
+{
+    return custom_helmet_choice() >= 0 ? port_custom_helmet_count() : 0;
+}
+
+extern "C" long custom_helmet_for_choice(long choice)
+{
+    const long first = custom_helmet_choice();
+    return first >= 0 && choice >= first && choice < first + custom_helmet_count() ? choice - first : -1;
+}
+
+extern "C" long custom_helmet_region_name(void)
+{
+    s_multiplayer_customized_model_character *model = get_multiplayer_customized_model_character(spartan);
+    if (!model || model->regions.count() < 1)
+        return -1;
+    s_multiplayer_customized_model_region *region = &model->regions[0];
+    for (long i = 0; i < region->permutations.count(); i++)
+        if (region->permutations[i].overrides.count() > 0)
+            return region->permutations[i].overrides[0].region_name;
+    return -1;
+}
+#endif
+
 void model_customization_get_overrides_for_placement(struct s_player_appearance const * _sym_p0, struct object_placement_data * _sym_p1)
 {
     s_multiplayer_customized_model_character *model = get_multiplayer_customized_model_character((e_player_model_choice)_sym_p0->player_model_choice);

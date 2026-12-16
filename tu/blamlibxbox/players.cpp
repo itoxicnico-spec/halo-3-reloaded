@@ -7319,3 +7319,80 @@ t_player_data_allocation g_player_data_allocator;
 t_players_globals_allocation g_players_globals_allocator;
 t_player_mapping_globals_allocation g_player_mapping_globals_allocator;
 
+
+#if !defined(_XBOX) || defined(__clang__)
+#include "render/render_custom_helmet.h"
+
+// The extra helmet (render/render_custom_helmet.h): the main menu's characters that wear it, as their model widgets
+// say (c_gui_model_widget.cpp), and in a game a player's Spartan when that player's appearance chose it.
+namespace {
+long g_custom_helmet_menu_objects[8] = { NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE };
+long g_custom_helmet_menu_wears[8]; // which extra helmet, -1 none
+}
+
+extern "C" void custom_helmet_set_menu_object(long object_index, long wears)
+{
+    if (object_index == NONE)
+        return;
+    long slot = -1;
+    for (long i = 0; i < 8 && slot < 0; i++)
+        if (g_custom_helmet_menu_objects[i] == object_index)
+            slot = i;
+    for (long i = 0; i < 8 && slot < 0; i++)
+        if (g_custom_helmet_menu_objects[i] == NONE)
+            slot = i;
+    if (slot < 0)
+    {
+        for (long i = 0; i < 7; i++)
+        {
+            g_custom_helmet_menu_objects[i] = g_custom_helmet_menu_objects[i + 1];
+            g_custom_helmet_menu_wears[i] = g_custom_helmet_menu_wears[i + 1];
+        }
+        slot = 7;
+    }
+    g_custom_helmet_menu_objects[slot] = object_index;
+    g_custom_helmet_menu_wears[slot] = wears;
+}
+
+extern "C" long custom_helmet_worn_by(long object_index)
+{
+    if (custom_helmet_choice() < 0 || object_index == NONE)
+        return -1;
+    for (long i = 0; i < 8; i++)
+        if (g_custom_helmet_menu_objects[i] == object_index)
+            return g_custom_helmet_menu_wears[i];
+    if (!game_globals || game_globals->options.game_mode == 1 || !player_data)
+        return -1; // the campaign's Spartan is the Master Chief
+    unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(object_index, 1); // a biped
+    if (!unit)
+        return -1;
+    // A player's Spartan that dies stays as a body with no player: the bodies that wore an extra helmet are remembered
+    // by their object index (salt included, so a new object in the same slot is not taken for them).
+    static long s_wearers[64];
+    static long s_wearer_helmet[64];
+    static long s_wearer_next;
+    player_datum *player = player_try_and_get(player_data, unit->unit.player_index);
+    if (player) {
+        const long helmet = custom_helmet_for_choice(player->configuration.client.appearance.model_permutations[0][0]);
+        long known = -1;
+        for (long i = 0; i < 64; i++)
+            if (s_wearers[i] == object_index)
+                known = i;
+        if (helmet >= 0) {
+            if (known < 0) {
+                known = s_wearer_next;
+                s_wearer_next = (s_wearer_next + 1) % 64;
+            }
+            s_wearers[known] = object_index;
+            s_wearer_helmet[known] = helmet;
+        } else if (known >= 0) {
+            s_wearers[known] = 0;
+        }
+        return helmet;
+    }
+    for (long i = 0; i < 64; i++)
+        if (s_wearers[i] == object_index)
+            return s_wearer_helmet[i];
+    return -1;
+}
+#endif

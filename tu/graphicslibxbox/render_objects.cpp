@@ -1046,11 +1046,82 @@ void c_object_renderer::render_object_context_mesh_part(s_context_mesh_part *mes
       mesh_part->object_info->shader_extern_info);
 }
 
+#if !defined(_XBOX) || defined(__clang__)
+#include "render/render_custom_helmet.h"
+
+// The extra helmet (render/render_custom_helmet.h): whether this part belongs to the helmet region of a Spartan that
+// wears it, and then the Hayabusa helmet mesh whose layout and material it is drawn through (-1 when it cannot be).
+static long render_objects_custom_helmet_mesh(const s_context_mesh_part *part, const render_model_definition *definition)
+{
+  if (custom_helmet_choice() < 0)
+    return -1;
+  static long s_region_name = -1;
+  if (s_region_name == -1)
+    s_region_name = custom_helmet_region_name();
+  if (s_region_name == -1 || (long)part->region_index >= definition->regions.count ||
+      ((const render_model_region *)definition->regions.address)[part->region_index].name != s_region_name)
+    return -1;
+  g_custom_helmet_index = custom_helmet_worn_by(part->object_info->object_index);
+  if (g_custom_helmet_index < 0)
+    return -1;
+  return render_mesh_custom_helmet_mesh_index(&definition->render_geometry);
+}
+
+// Draws the extra helmet in place of the helmet region's first part: every vertex follows the head node (as the file
+// says: its palette entry 15), so the palette here is the head's matrix alone.
+static void render_objects_draw_custom_helmet(const s_context_mesh_part *part, render_model_definition *definition,
+    long helmet_mesh_index, long p1)
+{
+  s_render_geometry *geometry = &definition->render_geometry;
+  s_mesh *mesh = &((s_mesh *)geometry->meshes.address)[helmet_mesh_index];
+  const s_part *helmet_part = &((const s_part *)mesh->parts.address)[0];
+  long head = 15;
+  if (geometry->per_mesh_node_map.count > helmet_mesh_index)
+  {
+    const s_mesh_node_map *map = &((const s_mesh_node_map *)geometry->per_mesh_node_map.address)[helmet_mesh_index];
+    const unsigned char *nodes = map->nodes;
+    head = map->node_count > 15 ? (long)nodes[15] : -1;
+  }
+  const s_model_skinning *skinning = render_objects_get_skinning(part->object_info->skinning_memory_designator);
+  if (!skinning || head < 0 || head >= definition->nodes.count || head >= (long)skinning->base_node_matrix_count)
+    return;
+  static s_model_skinning_matrix s_palette[16];
+  for (long i = 0; i < 16; i++)
+    s_palette[i] = skinning->base_node_matrices[head];
+  render_mesh_submit_skinning(s_palette, 16);
+  const geometry_material *materials = (const geometry_material *)definition->materials.address;
+  g_custom_helmet_material = materials[helmet_part->material_index].render_method.index;
+  g_custom_helmet_drawing = true;
+  g_render_method_submit_state_dirty = 1; // its textures are not the ones the material had last
+  const unsigned __int64 high = ((unsigned __int64)0 << 16) + (unsigned __int64)(short)helmet_mesh_index;
+  const int geometry_address = static_cast<int>(address_from_pointer(geometry));
+  render_method_submit_draw_mesh_part((high << 32) + (unsigned __int64)geometry_address, geometry, mesh, (void *)helmet_part, p1, 0,
+      (void *)definition->materials.address);
+  if (mesh->parts.count > 1)
+  {
+    // its visor triangles (render_mesh_part draws none when the file has no visor), with the retail visor's material
+    // and its own textures
+    g_custom_helmet_material = -1;
+    g_render_method_submit_state_dirty = 1;
+    render_method_submit_draw_mesh_part((high << 32) + (unsigned __int64)geometry_address, geometry, mesh,
+        (void *)&((const s_part *)mesh->parts.address)[1], p1, 0, (void *)definition->materials.address);
+  }
+  g_custom_helmet_drawing = false;
+  g_render_method_submit_state_dirty = 1;
+  g_last_skinning_matrix_address = 0; // the next part submits its own
+}
+#endif
+
 // @address 0x469e98 render_objects_render_clipped_mesh_part
 extern "C" void render_objects_render_clipped_mesh_part(s_context_mesh_part *part, long p1, long p2, long entry_point)
 {
   render_model_definition *definition =
       (render_model_definition *)tag_get(0, part->object_info->definition_index);
+#if !defined(_XBOX) || defined(__clang__)
+  const long custom_helmet_mesh = render_objects_custom_helmet_mesh(part, definition);
+  if (custom_helmet_mesh >= 0 && part->part_index != 0)
+    return; // the helmet region's other parts (its visor): the extra helmet is drawn once, in place of the first
+#endif
   s_render_geometry *entries = &definition->render_geometry;
   s_mesh *entry = &((s_mesh *)entries->meshes.address)[part->mesh_index];
   c_object_renderer::render_object_context_mesh_part(part, (e_entry_point)entry_point);
@@ -1070,6 +1141,11 @@ extern "C" void render_objects_render_clipped_mesh_part(s_context_mesh_part *par
     } while (bit < 32);
     D3DDevice_SetRenderState_ClipPlaneEnable(g_rasterizer_device, enabled_planes);
   }
+#if !defined(_XBOX) || defined(__clang__)
+  if (custom_helmet_mesh >= 0 && definition->materials.count > 0)
+    render_objects_draw_custom_helmet(part, definition, custom_helmet_mesh, p1);
+  else
+#endif
   if (definition->materials.count > 0) {
     unsigned __int64 high = ((unsigned __int64)(short)part->part_index << 16) + (unsigned __int64)(short)part->mesh_index;
     // The cache key adds the sign-extended 32-bit geometry address.

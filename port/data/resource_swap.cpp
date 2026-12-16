@@ -1,6 +1,7 @@
 #include "resource_swap.h"
 
 #include "cache_swap_internal.h"
+#include "custom_helmet.h"
 #include "data_crt.h"
 #include "geometry_swap.h"
 
@@ -453,6 +454,46 @@ void walk_control_struct(s_resource_walk *w, const uint8_t *base, uint32_t struc
     w->depth--;
 }
 
+// ---- the skull helmet (custom_helmet.h) ----
+
+// The data of the `index`-th buffer of a render geometry resource's vertex or index buffer block (D3DStructure: the
+// descriptor's address first), whose descriptor's data is `size` bytes; NULL if it is not here. *out_descriptor is the
+// buffer's descriptor.
+uint8_t *geometry_buffer(s_resource_walk *w, const uint8_t *block, uint32_t index, uint32_t data_field, uint32_t size,
+                         const uint8_t **out_descriptor)
+{
+    uint32_t which = 0, offset = 0;
+    if (resolve(w, block + 4, (uint64_t)load_u32(block) * 12u, &which, &offset) != k_target_control) return NULL;
+    const uint8_t *element = w->control + offset + index * 12u;
+    if (resolve(w, element, data_field + 20u, &which, &offset) != k_target_control) return NULL;
+    const uint8_t *descriptor = w->control + offset;
+    if (load_u32(descriptor + data_field) != size) return NULL;
+    if (resolve(w, descriptor + data_field + 12u, size, &which, &offset) != k_target_paged) return NULL;
+    *out_descriptor = descriptor;
+    return w->paged[which].data + offset;
+}
+
+void apply_custom_helmet(s_resource_walk *w, const uint8_t *root)
+{
+    // RenderGeometryApiResourceDefinition: blocks of textures, interleaved textures, vertex buffers, index buffers
+    const uint8_t *vertex_buffers = root + 0x18, *index_buffers = root + 0x24;
+    if (load_u32(vertex_buffers) != k_custom_helmet_model_vertex_buffers ||
+        load_u32(index_buffers) != k_custom_helmet_model_index_buffers || !port_custom_helmet_enabled())
+        return;
+    const uint8_t *vertex, *lighting, *index;
+    uint8_t *vertices = geometry_buffer(w, vertex_buffers, k_custom_helmet_vertex_buffer, 8,
+                                        k_custom_helmet_vertex_count * 32u, &vertex);
+    uint8_t *prt = geometry_buffer(w, vertex_buffers, k_custom_helmet_lighting_buffer, 8,
+                                   k_custom_helmet_vertex_count * 12u, &lighting);
+    uint8_t *indices = geometry_buffer(w, index_buffers, k_custom_helmet_index_buffer, 4,
+                                       k_custom_helmet_index_count * 2u, &index);
+    if (!vertices || !prt || !indices || load_u32(vertex) != k_custom_helmet_vertex_count ||
+        load_u16(vertex + 4) != 3 || load_u32(lighting) != k_custom_helmet_vertex_count ||
+        load_u16(lighting + 4) != 11 || load_u32(index) != 5 /* a triangle strip */)
+        return;
+    port_custom_helmet_write(vertices, prt, indices);
+}
+
 // ---- zone access ----
 
 const uint8_t *view_at(const s_port_resource_zone_view *view, uint32_t address, uint64_t length)
@@ -534,6 +575,8 @@ int swap_resource(const s_port_resource_zone_view *view, uint32_t resource_index
     w.depth = 0;
     w.stats = stats;
     walk_control_struct(&w, w.control + (root & 0x1fffffffu), swap_type->struct_idx);
+    if (from_be && swap_type == find_type_by_name("render_geometry_api_resource_definition"))
+        apply_custom_helmet(&w, w.control + (root & 0x1fffffffu));
     if (stats) stats->resources++;
 
     free(fixups);

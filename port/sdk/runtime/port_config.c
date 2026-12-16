@@ -67,6 +67,7 @@ static const char *const k_bot_telemetry_modes[] = { "off", "summary", "full", 0
 static const char *const k_kbm_presets[] = { "modern", "classic", 0 }; // port_kbm_preset's order
 static const char *const k_controller_aimings[] = { "original", "modern", 0 };
 static const char *const k_crosshair_positions[] = { "lowered", "centered", 0 };
+static const char *const k_visor_colors[] = { "gold", "silver", "blue", "green", "red", "black", "purple", "pink", 0 };
 
 typedef struct {
     int section;
@@ -109,6 +110,18 @@ static const config_setting k_settings[PORT_SETTING_COUNT] = {
     { k_section_display, "crosshair_position", "HALO3_CROSSHAIR_POSITION", k_kind_choice, 1, 0, 0,
       k_crosshair_positions, "lowered",
       "first-person crosshair position: lowered (Halo 3's own) or centered" },
+    { k_section_display, "unlock_all_armor", "HALO3_UNLOCK_ALL_ARMOR", k_kind_flag, 1, 0, 0, 0, "0",
+      "1: every armor piece can be chosen; 0: armor is earned as in Halo 3" },
+    { k_section_display, "extra_cosmetics", "HALO3_EXTRA_COSMETICS", k_kind_flag, 1, 0, 0, 0, "0",
+      "1: every armor piece can be chosen, the custom helmets are in the helmet list and other players' are seen;\n"
+      "0: Halo 3's own armor, and every custom helmet is seen as the default helmet" },
+    { k_section_display, "custom_helmet", "HALO3_CUSTOM_HELMET", k_kind_text, 0, 0, 0, 0, "all",
+      "which custom helmets extra_cosmetics offers: all (every folder of data/custom_armor holding helmet.h3armor,\n"
+      "at most twenty, in name order), off, or folders separated by commas" },
+    { k_section_display, "modern_armory", "HALO3_MODERN_ARMORY", k_kind_flag, 1, 0, 0, 0, "0",
+      "1: the armor screen has bumper and left/right controls, a camera that follows the piece and a bigger preview; 0: Halo 3's own" },
+    { k_section_display, "visor_color", "HALO3_VISOR_COLOR", k_kind_choice, 1, 0, 0, k_visor_colors, "gold",
+      "the Spartan visor's colour on this PC: gold (Halo 3's own), silver, blue, green, red, black, purple or pink" },
     { k_section_audio, "backend", "HALO3_AUDIO_BACKEND", k_kind_text, 0, 0, 0, 0, "auto",
       "auto (the system's sound), null (no sound), pulse, alsa or pipe (Linux), wasapi or winmm (Windows)" },
     { k_section_audio, "microphone", "HALO3_MIC_DEVICE", k_kind_text, 1, 0, 0, 0, "off",
@@ -202,7 +215,10 @@ static int exported(int setting)
            (setting < PORT_SETTING_VOLUME_MASTER || setting > PORT_SETTING_VOLUME_VOICE_CHAT) &&
            setting != PORT_SETTING_COOP_4P && setting != PORT_SETTING_BOT_BACKFILL &&
            setting != PORT_SETTING_CUSTOM_BOTS && setting != PORT_SETTING_BOT_TELEMETRY &&
-           setting != PORT_SETTING_UPNP && setting != PORT_SETTING_LOBBY_FRIENDS;
+           setting != PORT_SETTING_UPNP && setting != PORT_SETTING_LOBBY_FRIENDS &&
+           setting != PORT_SETTING_UNLOCK_ALL_ARMOR && setting != PORT_SETTING_CUSTOM_HELMET &&
+           setting != PORT_SETTING_EXTRA_COSMETICS &&
+           setting != PORT_SETTING_MODERN_ARMORY && setting != PORT_SETTING_VISOR_COLOR;
 }
 
 static const char k_file_comment[] =
@@ -1515,6 +1531,60 @@ PORT_MS_ABI int port_config_centered_crosshair(void)
     current(PORT_SETTING_CROSSHAIR_POSITION, value);
     config_unlock();
     return same(value, "centered") ? 1 : 0;
+}
+
+PORT_MS_ABI int port_config_extra_cosmetics(void) { return flag_now(PORT_SETTING_EXTRA_COSMETICS, 0); }
+
+PORT_MS_ABI int port_config_unlock_all_armor(void)
+{
+    return flag_now(PORT_SETTING_UNLOCK_ALL_ARMOR, 0) || port_config_extra_cosmetics();
+}
+
+PORT_MS_ABI int port_config_modern_armory(void) { return flag_now(PORT_SETTING_MODERN_ARMORY, 0); }
+
+PORT_MS_ABI int port_config_visor_color(void)
+{
+    char value[PORT_CONFIG_VALUE];
+    config_lock();
+    current(PORT_SETTING_VISOR_COLOR, value);
+    config_unlock();
+    for (int i = 0; k_visor_colors[i]; i++)
+        if (same(value, k_visor_colors[i]))
+            return i;
+    return 0;
+}
+
+void port_set_page_protection(void *address, unsigned long size, int access); // port_runtime.h
+
+PORT_MS_ABI void port_config_visor_unprotect(void *constants, unsigned long size)
+{
+    port_set_page_protection(constants, size, 2 /* PORT_ACCESS_READ_WRITE */); // the tags are mapped read-only
+}
+
+PORT_MS_ABI void port_config_set_visor_color(int index)
+{
+    if (index < 0 || index >= (int)(sizeof(k_visor_colors) / sizeof(k_visor_colors[0])) - 1)
+        return;
+    if (port_config_set(PORT_SETTING_VISOR_COLOR, k_visor_colors[index]) > 0)
+        (void)port_config_save();
+}
+
+PORT_MS_ABI int port_config_custom_helmet(char *out, unsigned long capacity)
+{
+    // applies at the next launch (live = 0): read the launch value once initialized
+    char value[PORT_CONFIG_VALUE];
+    if (!__atomic_load_n(&g_config.initialized, __ATOMIC_ACQUIRE)) {
+        current(PORT_SETTING_CUSTOM_HELMET, value);
+    } else {
+        config_lock();
+        copy_string(value, PORT_CONFIG_VALUE, g_config.launch[PORT_SETTING_CUSTOM_HELMET]);
+        config_unlock();
+    }
+    const config_size length = length_of(value);
+    if (length == 0 || equals_word(value, length, "off") || capacity == 0 || length >= capacity)
+        return 0;
+    copy_string(out, (config_size)capacity, value);
+    return 1;
 }
 
 PORT_MS_ABI int port_config_coop_4p(void) { return flag_now(PORT_SETTING_COOP_4P, 1); }

@@ -5,9 +5,17 @@
 #include "config_host.h"
 #include "menu_text.h"
 #include "port_runtime.h"
+#include "../kernel/storage.h"
+#include "../kernel/storage_host.h"
 
 static xhv_voice_device g_mic_devices[XHV_VOICE_MAX_DEVICES];
 static unsigned g_mic_device_count;
+
+// Custom helmets: the folders of data/custom_armor that hold a helmet.h3armor (port/data/custom_helmet.h).
+#define CUSTOM_HELMETS 32
+#define CUSTOM_HELMET_NAME 64
+static char g_helmets[CUSTOM_HELMETS][CUSTOM_HELMET_NAME];
+static unsigned g_helmet_count;
 
 static const port_setting_descriptor k_display_rows[] = {
     { PORT_SETTING_WINDOW_MODE, "Window Mode", "Windowed, borderless (no frame, over the work area) or fullscreen.",
@@ -52,6 +60,12 @@ static const port_setting_descriptor k_gameplay_rows[] = {
       { "0", "25", "50", "75", "100" }, { "Off", "25%", "50%", "75%", "100%" } },
     { PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD, "Split-Screen HUD Margins", "Symmetric gives each player equal margins. Retail TV uses the outer edges of the display.",
       { "0", "1" }, { "Retail TV", "Symmetric" } },
+    { PORT_SETTING_EXTRA_COSMETICS, "Extra Cosmetics",
+      "On: every armor piece is unlocked, the custom helmets of data\\custom_armor are in the Armory, and you see other players' custom helmets. Off: Halo 3's own armor; custom helmets show as the default helmet.",
+      { "0", "1" }, { "Off", "On" } },
+    { PORT_SETTING_MODERN_ARMORY, "Modern Armory",
+      "On: LB/RB pick the armor slot, Left/Right change the piece at once, Y default, X random, the camera follows the piece and the preview is bigger. Off: Halo 3's own screen.",
+      { "0", "1" }, { "Off", "On" } },
     { PORT_SETTING_COOP_4P, "4-Player Campaign Co-op", "Allows up to 4 players in local and System Link campaign co-op.",
       { "0", "1" }, { "Off", "On" } },
 };
@@ -215,6 +229,94 @@ static int mic_setting_step(int step)
     return port_config_set(PORT_SETTING_MIC_DEVICE, target) > 0;
 }
 
+typedef struct {
+    char folder[PORT_STORAGE_PATH];
+} helmet_scan;
+
+static int helmet_visit(void *context, const char *name, int is_directory)
+{
+    const helmet_scan *scan = (const helmet_scan *)context;
+    static const char separator[2] = { PORT_HOST_SEPARATOR, 0 };
+    if (!is_directory || g_helmet_count >= CUSTOM_HELMETS || text_length(name) >= CUSTOM_HELMET_NAME)
+        return 1;
+    char file[PORT_STORAGE_PATH];
+    copy(file, sizeof(file), scan->folder);
+    append(file, sizeof(file), separator);
+    append(file, sizeof(file), name);
+    append(file, sizeof(file), separator);
+    append(file, sizeof(file), "helmet.h3armor");
+    if (port_config_host_file_exists(file))
+        copy(g_helmets[g_helmet_count++], CUSTOM_HELMET_NAME, name);
+    return 1;
+}
+
+// Lists the custom helmets, making data/custom_armor when it is missing so it is there to fill.
+static void helmet_scan_folders(void)
+{
+    helmet_scan scan;
+    g_helmet_count = 0;
+    if (!port_storage_data_file("custom_armor/x", scan.folder))
+        return;
+    const unsigned long n = text_length(scan.folder);
+    if (n < 2)
+        return;
+    scan.folder[n - 2] = 0; // drop the separator and "x"
+    if (port_host_make_directories(scan.folder) == 0)
+        port_host_list_directory(scan.folder, helmet_visit, &scan);
+}
+
+// Every helmet found, separated by commas (at most twenty: port/data/custom_helmet.h k_custom_helmet_max), the
+// setting's last choice when there are two or more.
+static void helmet_all(char *out, unsigned long capacity)
+{
+    out[0] = 0;
+    for (unsigned i = 0; i < g_helmet_count && i < 20; i++) {
+        if (i)
+            append(out, capacity, ",");
+        append(out, capacity, g_helmets[i]);
+    }
+}
+
+static void helmet_setting_detail(const char *value, char *out, unsigned long capacity)
+{
+    if (value[0] == 0 || same_text(value, "off")) {
+        copy(out, capacity, "Off");
+        return;
+    }
+    char all[PORT_CONFIG_VALUE];
+    helmet_all(all, sizeof(all));
+    if (g_helmet_count > 1 && same_text(all, value)) {
+        copy(out, capacity, "All");
+        return;
+    }
+    copy(out, capacity, value);
+    for (unsigned i = 0; i < g_helmet_count; i++)
+        if (same_text(g_helmets[i], value))
+            return;
+    for (const char *c = value; *c; c++)
+        if (*c == ',')
+            return; // a list written in the file
+    append(out, capacity, " (missing)");
+}
+
+static int helmet_setting_step(int step)
+{
+    char value[PORT_CONFIG_VALUE], all[PORT_CONFIG_VALUE];
+    port_config_value(PORT_SETTING_CUSTOM_HELMET, value, sizeof(value));
+    helmet_all(all, sizeof(all));
+    const int has_all = g_helmet_count > 1;
+    const int count = 1 + (int)g_helmet_count + has_all;
+    int index = value[0] == 0 || same_text(value, "off") ? 0 : -1;
+    for (unsigned i = 0; i < g_helmet_count && index < 0; i++)
+        if (same_text(g_helmets[i], value))
+            index = 1 + (int)i;
+    if (index < 0 && has_all && same_text(all, value))
+        index = count - 1;
+    const int next = index < 0 ? (step > 0 ? 0 : count - 1) : ((index + step) % count + count) % count;
+    const char *chosen = next == 0 ? "off" : has_all && next == count - 1 ? all : g_helmets[next - 1];
+    return port_config_set(PORT_SETTING_CUSTOM_HELMET, chosen) > 0;
+}
+
 // A mouse decimal setting in hundredths, as the game uses it now.
 static unsigned long decimal_setting_now(int setting)
 {
@@ -331,6 +433,8 @@ static int setting_step(const port_setting_descriptor *row, int step)
             return 0;
         return mic_setting_step(step);
     }
+    if (setting == PORT_SETTING_CUSTOM_HELMET)
+        return helmet_setting_step(step);
     if (is_decimal_setting(setting))
         return decimal_setting_step(setting, step);
     if (setting == PORT_SETTING_FIELD_OF_VIEW)
@@ -361,6 +465,8 @@ static void setting_item(const port_setting_descriptor *row, port_settings_row *
         decimal_setting_detail(row->setting, item->detail, sizeof(item->detail));
     else if (row->setting == PORT_SETTING_MIC_DEVICE)
         mic_setting_detail(value, item->detail, sizeof(item->detail));
+    else if (row->setting == PORT_SETTING_CUSTOM_HELMET)
+        helmet_setting_detail(value, item->detail, sizeof(item->detail));
     else if (row->setting == PORT_SETTING_FIELD_OF_VIEW) {
         const unsigned long degrees = (unsigned long)(port_config_field_of_view() + 0.5f);
         item->detail[0] = 0;
@@ -434,6 +540,8 @@ PORT_MS_ABI void port_settings_prepare(int category)
     for (int i = 0; i < c->row_count; ++i)
         if (c->rows[i].setting == PORT_SETTING_MIC_DEVICE)
             g_mic_device_count = xhv_voice_devices(g_mic_devices, XHV_VOICE_MAX_DEVICES);
+        else if (c->rows[i].setting == PORT_SETTING_CUSTOM_HELMET)
+            helmet_scan_folders();
 }
 
 PORT_MS_ABI int port_settings_read(int category, int index, int focused, int slot, int capturing, port_settings_row *row)

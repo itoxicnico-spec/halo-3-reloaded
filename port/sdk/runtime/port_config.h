@@ -50,6 +50,11 @@ enum port_setting {
     PORT_SETTING_SPLITSCREEN_SYMMETRIC_HUD, // [display] splitscreen_symmetric_hud HALO3_SPLITSCREEN_SYMMETRIC_HUD (live)
     PORT_SETTING_FIELD_OF_VIEW, // [display] field_of_view  HALO3_FOV            70 (Halo 3's own) .. 90 degrees  (live)
     PORT_SETTING_CROSSHAIR_POSITION, // [display] crosshair_position HALO3_CROSSHAIR_POSITION lowered | centered  (live)
+    PORT_SETTING_UNLOCK_ALL_ARMOR, // [display] unlock_all_armor HALO3_UNLOCK_ALL_ARMOR 0 | 1                  (live)
+    PORT_SETTING_EXTRA_COSMETICS, // [display] extra_cosmetics HALO3_EXTRA_COSMETICS 0 | 1                    (live)
+    PORT_SETTING_CUSTOM_HELMET, // [display] custom_helmet HALO3_CUSTOM_HELMET all | off | folders of data/custom_armor
+    PORT_SETTING_MODERN_ARMORY, // [display] modern_armory HALO3_MODERN_ARMORY 0 | 1                       (live)
+    PORT_SETTING_VISOR_COLOR,   // [display] visor_color   HALO3_VISOR_COLOR   gold | silver | blue | green | red | black | purple | pink (live)
     PORT_SETTING_AUDIO_BACKEND, // [audio]   backend        HALO3_AUDIO_BACKEND  auto | null | pulse | alsa | pipe | wasapi | winmm
     PORT_SETTING_MIC_DEVICE,    // [audio]   microphone     HALO3_MIC_DEVICE     off | default | <device id>      (live)
     PORT_SETTING_VOLUME_MASTER, // [audio]   master_volume  HALO3_VOLUME         0 (off) .. 100 (percent)         (live)
@@ -150,6 +155,13 @@ PORT_MS_ABI int port_config_splitscreen_full_quality(void); // 0 original consol
 PORT_MS_ABI int port_config_splitscreen_symmetric_hud(void); // 0 retail TV overscan, 1 symmetric per viewport
 PORT_MS_ABI float port_config_field_of_view(void); // the player's view in degrees: 70 (Halo 3's own) .. 90
 PORT_MS_ABI int port_config_centered_crosshair(void); // 0 lowered (Halo 3's own), 1 centered
+PORT_MS_ABI int port_config_unlock_all_armor(void); // 0 armor is earned (Halo 3's own), 1 every piece can be chosen (unlock_all_armor or extra_cosmetics)
+PORT_MS_ABI int port_config_extra_cosmetics(void); // 0 Halo 3's own armor; 1 every piece unlocked, the extra helmets listed and seen on others
+PORT_MS_ABI int port_config_modern_armory(void); // 0 Halo 3's own armor screen, 1 the modern one (include/interface/modern_armory_setting.h)
+PORT_MS_ABI int port_config_visor_color(void); // the Spartan visor's colour on this PC: 0 gold (Halo 3's own) .. 7 pink
+PORT_MS_ABI void port_config_set_visor_color(int index); // the armory's control: sets it and saves halo3.ini
+PORT_MS_ABI void port_config_visor_unprotect(void *constants, unsigned long size); // lets a visor's tag constants be written
+PORT_MS_ABI int port_config_custom_helmet(char *out, unsigned long capacity); // the custom helmet folder, 0 when off (port/data/custom_helmet.h; restart)
 PORT_MS_ABI int port_config_coop_4p(void);     // 1 on, 0 off
 PORT_MS_ABI int port_config_vibration(void);   // controller rumble strength: 0 (off) .. 100 percent
 // The volume settings: 0 (off) .. 100 percent of `setting` (one of PORT_SETTING_VOLUME_*).

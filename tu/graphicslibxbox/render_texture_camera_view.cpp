@@ -56,6 +56,20 @@ enum e_render_texture_camera_target_type
 
 #include "render/render_texture_camera_globals.h"
 
+#if !defined(_XBOX) || defined(__clang__)
+// The modern armory's Spartan: the object alone, its background left empty (alpha 0) and none of the room's lights
+// drawn on it, so the armory's own backdrop shows around it. Set by start_menu_settings_appearance_model.cpp.
+extern "C" bool g_modern_armory_texture_camera;
+extern "C" long g_modern_armory_object_index;
+extern "C" void port_write_error(const char *text);
+extern "C" char *getenv(const char *name);
+static long armory_debug() { static long s = -1; if (s < 0) { const char *v = getenv("HALO3_ARMORY_DEBUG"); s = v ? (v[0] - '0') : 0; } return s; }
+static __forceinline bool render_texture_camera_armory()
+{
+    return g_modern_armory_texture_camera && g_modern_armory_object_index != -1;
+}
+#endif
+
 
 
 #include "render/render_view.h"
@@ -100,6 +114,14 @@ static __forceinline long render_texture_camera_get_target_object_index()
 void c_texture_camera_view::compute_visibility(long user_index)
 {
     c_texture_camera_view *view = this;
+#if !defined(_XBOX) || defined(__clang__)
+    if (render_texture_camera_armory() && !(armory_debug() & 1))
+    {
+        if (object_try_and_get_and_verify_type(g_modern_armory_object_index, 0xffffffff))
+            render_visibility_add_object_to_items(g_modern_armory_object_index, user_index, true, true);
+        return;
+    }
+#endif
     if (render_texture_camera_get_render_mode() == _render_texture_camera_mode_object)
     {
         long object_index = render_texture_camera_get_target_object_index();
@@ -299,6 +321,23 @@ void c_texture_camera_view::render()
     c_rasterizer_texture_ref texture;
 
     g_texture_camera_render_active = 1;
+#if !defined(_XBOX) || defined(__clang__)
+    {
+        static long s_trace = 0;
+        if (s_trace < 6 && (g_modern_armory_texture_camera || s_trace < 2))
+        {
+            s_trace++;
+            char text[] = "armory camera: flag ? mode ? target ? flags ????\n";
+            static const char k_hex[] = "0123456789abcdef";
+            text[20] = (char)('0' + (g_modern_armory_texture_camera ? 1 : 0));
+            text[27] = k_hex[tls_render_texture_camera_globals()->render_mode & 15];
+            text[36] = k_hex[tls_render_texture_camera_globals()->target_type & 15];
+            for (long i = 0; i < 4; i++)
+                text[44 + i] = k_hex[((unsigned long)view->m_flags >> ((3 - i) * 4)) & 15];
+            port_write_error(text);
+        }
+    }
+#endif
     c_view::begin(this);
     g_render_method_submit_cached_definition_index = -1;
     c_rasterizer::set_render_target(2, (c_rasterizer::e_surface)0);
@@ -334,7 +373,11 @@ void c_texture_camera_view::render()
         rasterizer_set_global_shader_parameter(1);
         rasterizer_set_global_shader_parameter(2);
         c_rasterizer::set_render_target(1, (c_rasterizer::e_surface)0);
-        if (render_texture_camera_get_render_mode() == _render_texture_camera_mode_object || (view->m_flags & 2))
+        if (render_texture_camera_get_render_mode() == _render_texture_camera_mode_object || (view->m_flags & 2)
+#if !defined(_XBOX) || defined(__clang__)
+            || (render_texture_camera_armory() && !(armory_debug() & 4))
+#endif
+            )
             c_rasterizer::clear(15, 0, k_render_texture_camera_one, 0);
         render_player_view_set_exposure_constants(g_texture_camera_exposure, g_texture_camera_exposure_multiplier, 7.0f, false);
         c_rasterizer::end_high_quality_blend();
@@ -361,9 +404,18 @@ void c_texture_camera_view::render()
         }
     }
 
-    if (view->m_flags & 0x200)
+    // the armory: none of the room's spotlights (they lit the empty space around the Spartan)
+    if ((view->m_flags & 0x200)
+#if !defined(_XBOX) || defined(__clang__)
+        && !render_texture_camera_armory()
+#endif
+        )
         render_texture_camera_render_lights(&view->lights_view, view->view_index, view->user_index, view->m_render_surface, 0, view->m_depth_surface);
-    if (view->m_flags & 0x100)
+    if ((view->m_flags & 0x100)
+#if !defined(_XBOX) || defined(__clang__)
+        && !(render_texture_camera_armory() && !(armory_debug() & 2))
+#endif
+        )
         player_view_render_lightmap_shadows(this);
     if ((view->m_flags & 0x20) && (view->m_flags & 0x80))
     {
