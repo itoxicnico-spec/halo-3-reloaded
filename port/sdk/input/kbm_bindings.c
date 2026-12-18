@@ -180,6 +180,9 @@ static const struct {
     [PORT_KBM_DPAD_RIGHT] = { 0, PORT_KBM_CONTEXT_ALL, PORT_KBM_ROLE_CONTROLLER, PORT_XINPUT_DPAD_RIGHT },
     [PORT_KBM_SCOREBOARD] = { 0, PORT_KBM_CONTEXT_ALL, PORT_KBM_ROLE_CONTROLLER, PORT_XINPUT_BACK },
     [PORT_KBM_PAUSE] = { 0, PORT_KBM_CONTEXT_ALL, PORT_KBM_ROLE_CONTROLLER, PORT_XINPUT_START },
+    // Nothing of Halo 3's: the port's bot callouts read its presses (port_input_take_callout_press), and only with
+    // Bot Callouts on ([network] bot_callouts).
+    [PORT_KBM_CALLOUT] = { 0, PORT_KBM_CONTEXT_ALL, PORT_KBM_ROLE_BUTTON, 0 },
 };
 
 static int valid_action(int action) { return action >= 0 && action < PORT_KBM_ACTION_COUNT; }

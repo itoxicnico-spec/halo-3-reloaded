@@ -150,6 +150,7 @@ extern __declspec(thread) chud_scripting_globals_tls *g_chud_scripting_globals;
 #include "structures/structure_bsp_tag.h"
 #include "ai/pathfinding_data.h"
 #include "../kernel/storage.h"
+#include "../xam/guide_ingame.h"
 
 extern "C" {
 int port_config_bot_backfill(void);
@@ -7227,6 +7228,7 @@ static bool g_sim_round_over_logged = false;
 #include "mp_bots_combat.inl"
 #include "mp_bots_control.inl"
 #include "mp_bots_plan.inl"
+#include "mp_bots_callout.inl"
 #include "mp_bots_picture.inl"
 #include "mp_bots_obj.inl"
 #include "mp_bots_lifts.inl"
@@ -7273,6 +7275,7 @@ static void bots_shared_tick(long now_tick, s_data_array *players)
     update_hazards(now_tick);
     danger_tick(now_tick);
     plan_scan_fights(now_tick);
+    bot_callout_tick(now_tick);
     picture_shared_tick(now_tick);
     game_sense_tick(now_tick);
     game_world_tick(now_tick);
@@ -10132,8 +10135,8 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
             mode = holding ? _bot_mode_hold : _bot_mode_roam;
         } else if (pushing_forward && !urgent_push) {
             real_point3d lane_pos = my_pos;
-            const int side_of_enemy = (intent_kind == _intent_plan &&
-                (brain.plan_kind == _plan_push || brain.plan_kind == _plan_support)) ? brain.plan_lane : 0;
+            const int side_of_enemy = (intent_kind == _intent_plan && (brain.plan_kind == _plan_push ||
+                brain.plan_kind == _plan_support || brain.plan_kind == _plan_hunt)) ? brain.plan_lane : 0;
             if (bot_pick_lane_waypoint((int)player_absolute_index, my_side_t, now_tick, brain,
                     my_pos, nav_target, &lane_pos, side_of_enemy))
             {
@@ -11002,6 +11005,18 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
             gc.watch_weight[i] = pic_watch_weight[i];
         }
         gc.positional = brain.positional;
+        {
+            // Sent to watch a spot the player called out (mp_bots_callout.inl): that spot is what it watches.
+            int ck = 0, ce = -1;
+            real_point3d cp;
+            if (bot_callout_job((int)player_absolute_index, now_tick, &ck, &ce, &cp) && ck == _callout_area) {
+                gc.has_threat = true;
+                gc.threat_pos = cp;
+                gc.watch_count = 1;
+                gc.watch_pos[0] = cp;
+                gc.watch_weight[0] = 1.0f;
+            }
+        }
         bot_gaze_compute(gc, &desired_yaw, &desired_pitch);
     }
 

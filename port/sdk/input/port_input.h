@@ -150,6 +150,9 @@ PORT_MS_ABI int port_input_modern_aiming(void);
 // above) and the motion since the last call (consumed; with raw mouse look the mouse motion is left to
 // port_input_mouse_look). Returns 0 when there is no keyboard (no window, no script).
 int port_input_keyboard_state(port_input_gamepad *out);
+// The Callout binding ([bindings] callout, default T) was pressed in play since the last call (consumed): 1, else 0.
+// Halo 3 never sees it; the bots' callouts read it (port/sdk/online/mp_bots_callout.inl), only with Bot Callouts on.
+PORT_MS_ABI int port_input_take_callout_press(void);
 // The keyboard's input is not the game's this poll (a guide dialog shows, the window lost focus: xam.c): no game
 // actions, and what is held now does nothing until it is let go.
 void port_input_keyboard_suppress(void);

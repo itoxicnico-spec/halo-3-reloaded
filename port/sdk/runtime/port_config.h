@@ -66,6 +66,7 @@ enum port_setting {
     PORT_SETTING_BOT_BACKFILL,  // [network] bot_backfill   HALO3_BOT_BACKFILL   normal | delay | off             (live)
     PORT_SETTING_CUSTOM_BOTS,   // [network] custom_bots    HALO3_CUSTOM_BOTS    0..15                            (live)
     PORT_SETTING_BOT_TELEMETRY, // [network] bot_telemetry  HALO3_BOT_TELEMETRY  off | summary | full             (live)
+    PORT_SETTING_BOT_CALLOUTS,  // [network] bot_callouts   HALO3_BOT_CALLOUTS   0 | 1                            (live)
     PORT_SETTING_UPNP,          // [network] upnp           HALO3_UPNP           1 | 0                            (live)
     PORT_SETTING_LOBBY_FRIENDS, // [network] lobby_friends  HALO3_LOBBY_FRIENDS  0 | 1                            (live)
     PORT_SETTING_MAPS_DIR,      // [paths]   maps_dir       HALO3_DISC           the maps' folder, or the game folder
@@ -169,6 +170,9 @@ PORT_MS_ABI const char *port_config_release_version(void);
 PORT_MS_ABI int port_config_bot_backfill(void); // 0 normal, 1 delay 45s, 2 off (humans only)
 PORT_MS_ABI int port_config_custom_bots(void); // 0..15 bots in Custom Games lobbies
 PORT_MS_ABI int port_config_bot_telemetry(void); // 0 off (default), 1 summary, 2 full recording
+// 1: the Callout binding tags what the player at this machine aims at, for their side's bots (port/sdk/online/
+// mp_bots_callout.inl); 0 off (default: Halo 3 has no callouts)
+PORT_MS_ABI int port_config_bot_callouts(void);
 PORT_MS_ABI int port_config_upnp(void);        // 1: forward the Live UDP port on the router (UPnP / NAT-PMP), 0 off
 PORT_MS_ABI int port_config_lobby_friends(void); // 1: the lobbies show the friends online under the roster, 0 off
 // [audio] microphone: "off", "default", or a host capture device ID (live). Returns its length.

@@ -2272,8 +2272,7 @@ static void draw_toast(s_frame *frame, const guide_toast *toast, const float *ca
 {
     const float in = (float)GUIDE_TOAST_FADE_IN_MILLISECONDS, out = (float)GUIDE_TOAST_FADE_OUT_MILLISECONDS;
     const float elapsed = (float)toast->elapsed;
-    const float total = (float)(toast->kind == GUIDE_TOAST_NOTICE ? GUIDE_TOAST_NOTICE_MILLISECONDS
-                                                                  : GUIDE_TOAST_MILLISECONDS);
+    const float total = (float)GUIDE_TOAST_KIND_MILLISECONDS(toast->kind);
     float open = 1.0f;
     if (elapsed < in)
         open = ease_out(elapsed / in);

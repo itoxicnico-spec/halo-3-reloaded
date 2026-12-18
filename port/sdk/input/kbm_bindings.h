@@ -109,7 +109,8 @@ int port_kbm_codes_overlap(int a, int b);
     X(DPAD_LEFT, "dpad_left", "D-Pad Left", "left", "left")                                                         \
     X(DPAD_RIGHT, "dpad_right", "D-Pad Right", "right", "right")                                                    \
     X(SCOREBOARD, "scoreboard", "Scoreboard", "tab", "tab")                                                         \
-    X(PAUSE, "pause", "Pause Menu", "escape", "escape")
+    X(PAUSE, "pause", "Pause Menu", "escape", "escape")                                                             \
+    X(CALLOUT, "callout", "Callout (Bot Callouts)", "t", "t")
 
 enum port_kbm_action {
 #define PORT_KBM_ENUM(id, key, label, modern, classic) PORT_KBM_##id,

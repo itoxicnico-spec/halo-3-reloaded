@@ -878,6 +878,8 @@ static int g_control_keys[22]; // XInput buttons, triggers and four movement dir
 static int g_action_keys[PORT_KBM_ACTION_COUNT];
 static unsigned g_layout_weapon_context;
 static unsigned g_previous_actions;
+static int g_callout_was_down;                    // the Callout binding was down at the last poll
+static volatile int g_callout_pressed;            // ... and went down since port_input_take_callout_press last looked
 static int g_crouch_toggled;                      // crouch_hold 0: crouched by a press
 static long g_crouch_unit = -1;                   // ... the unit it crouched
 static port_input_kbm_state g_actions;            // the last poll's game actions
@@ -1130,6 +1132,16 @@ int port_input_keyboard_state(port_input_gamepad *out)
             g_masked[code] = held_now(code);
         }
     }
+    // The Callout binding: a press (down now, up at the last poll) for the bots' callouts. It is in the layout only in
+    // play (port_kbm_uses_bindings), so a menu's T never counts.
+    {
+        int callout_down = 0;
+        for (int code = 1; code < PORT_KBM_CODE_COUNT && !callout_down; ++code)
+            callout_down = down[code] && (g_layout[code].bindings & (1u << PORT_KBM_CALLOUT)) != 0;
+        if (callout_down && !g_callout_was_down)
+            __atomic_store_n(&g_callout_pressed, 1, __ATOMIC_RELEASE);
+        g_callout_was_down = callout_down;
+    }
     // look: the pointer motion since the last poll; raw mouse look leaves it to port_input_mouse_look
     const int raw = port_input_mouse_raw();
     const int dx = raw ? 0 : __atomic_exchange_n(&g_mouse_dx, 0, __ATOMIC_RELAXED);
@@ -1155,6 +1167,11 @@ int port_input_keyboard_state(port_input_gamepad *out)
         out->thumb_ry = stronger(out->thumb_ry, pad.thumb_ry);
     }
     return 1;
+}
+
+PORT_MS_ABI int port_input_take_callout_press(void)
+{
+    return __atomic_exchange_n(&g_callout_pressed, 0, __ATOMIC_ACQ_REL);
 }
 
 PORT_MS_ABI unsigned port_input_take_editor_presses(long controller)

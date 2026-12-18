@@ -571,6 +571,16 @@ PORT_MS_ABI int guide_toast_post_icon(int kind, unsigned int image_id, const cha
     const char *detail, const char *hint)
 {
     toast_lock();
+    if (kind == GUIDE_TOAST_CALLOUT) {
+        // A newer callout says what is going on now: the ones waiting go, and one showing ends (its fade-out skipped).
+        int kept = (g_toasts.started && g_toasts.count > 0) ? 1 : 0;
+        for (int i = kept; i < g_toasts.count; i++)
+            if (g_toasts.queue[i].kind != GUIDE_TOAST_CALLOUT)
+                g_toasts.queue[kept++] = g_toasts.queue[i];
+        g_toasts.count = kept;
+        if (g_toasts.started && g_toasts.count > 0 && g_toasts.queue[0].kind == GUIDE_TOAST_CALLOUT)
+            g_toasts.shown = GUIDE_TOAST_CALLOUT_MILLISECONDS;
+    }
     const int queued = g_toasts.count < GUIDE_TOAST_QUEUE;
     if (queued) {
         guide_toast *toast = &g_toasts.queue[g_toasts.count++];
@@ -602,7 +612,7 @@ PORT_MS_ABI unsigned int guide_toast_posted_count(guide_toast *last_out)
 
 static unsigned long toast_total_ms(int kind)
 {
-    return kind == GUIDE_TOAST_NOTICE ? GUIDE_TOAST_NOTICE_MILLISECONDS : GUIDE_TOAST_MILLISECONDS;
+    return GUIDE_TOAST_KIND_MILLISECONDS(kind);
 }
 
 PORT_MS_ABI int guide_ingame_toast_frame(unsigned int now, int drawable, guide_toast *toast)

@@ -233,6 +233,10 @@ static int plan_others_on(int self, int side, int kind, int enemy, const real_po
     return n;
 }
 
+// The callout a bot is answering (mp_bots_callout.inl, included after this file): its kind, the enemy, where.
+enum { _callout_none = 0, _callout_enemy, _callout_area };
+static bool bot_callout_job(int abs, long now_tick, int *kind, int *enemy, real_point3d *pos);
+
 // ---- Where to go for it ----
 
 // Where the side is, for left and right to mean the same to all of it: the middle of its living players (the bot's own
@@ -270,7 +274,7 @@ static int plan_choose_lane(int self, int side, const real_point3d &my_pos, int 
         const s_bot_brain &o = g_brains[b];
         if (b == self || !o.alive || o.side != side || o.plan_lane == 0)
             continue;
-        if (o.plan_kind != _plan_support && o.plan_kind != _plan_push)
+        if (o.plan_kind != _plan_support && o.plan_kind != _plan_push && o.plan_kind != _plan_hunt)
             continue;
         if ((enemy >= 0 && o.plan_player == enemy) || vec_dist_2d(o.plan_pos, target) < 18.0f) {
             if (o.plan_lane < 0)
@@ -694,6 +698,21 @@ static bool bot_plan_tick(s_bot_brain &brain, const s_plan_ctx &c, real_point3d 
             }
         };
 
+        // What the player called out (mp_bots_callout.inl), for the bots sent: ahead of anything else between fights.
+        // An enemy: after him, as after one who got away (kept up with where the side sees him). A spot: to somewhere
+        // overlooking it, unless already holding one near it.
+        int callout_kind = 0, callout_enemy = -1;
+        real_point3d callout_pos;
+        if (bot_callout_job(c.abs, now, &callout_kind, &callout_enemy, &callout_pos)) {
+            if (callout_kind == _callout_enemy) {
+                consider(_plan_hunt, 7.0f, callout_enemy, -1, callout_pos, now);
+            } else {
+                bool watching = (now < brain.hold_until_tick && brain.hold_node >= 0 && brain.hold_node < g_nav.count &&
+                    vec_dist(g_nav.nodes[brain.hold_node].pos, callout_pos) < 18.0f);
+                if (!watching)
+                    consider(_plan_push, 7.0f, -1, -1, callout_pos, now);
+            }
+        }
         // After the one who got away: for ten seconds after losing sight of him, and for as long after that as
         // someone on the side keeps seeing him.
         bool hunting_still = (brain.plan_kind == _plan_hunt && brain.recent_target_player_index != NONE &&
@@ -806,12 +825,15 @@ static bool bot_plan_tick(s_bot_brain &brain, const s_plan_ctx &c, real_point3d 
             if (!same) {
                 // Where exactly: off to the side of a teammate's enemy, near where the side saw one, out of a
                 // vehicle's sight. Going for an enemy, round the side of him fewer of its teammates are taking.
-                if (best_kind == _plan_support || best_kind == _plan_push) {
+                const bool callout_hunt = (best_kind == _plan_hunt && callout_kind == _callout_enemy && best_player == callout_enemy);
+                if (best_kind == _plan_support || best_kind == _plan_push || callout_hunt) {
                     const real_point3d ref = plan_side_ref(c.side, c.my_pos);
                     lane = plan_choose_lane(c.abs, c.side, c.my_pos, best_player, best_pos, ref, tp.flank);
                     if (best_kind == _plan_support) {
                         const real_point3d *mp = (best_mate >= 0) ? &g_obj_players[best_mate].pos : 0;
                         best_node = plan_pick_flank(c.my_pos, best_pos, mp, 6.0f, 16.0f, c.abs, now, lane, ref);
+                    } else if (callout_hunt) {
+                        best_node = plan_pick_flank(c.my_pos, best_pos, 0, 5.0f, 14.0f, c.abs, now, lane, ref);
                     } else {
                         best_node = plan_pick_flank(c.my_pos, best_pos, 0, 4.0f, 12.0f, c.abs, now, lane, ref);
                     }

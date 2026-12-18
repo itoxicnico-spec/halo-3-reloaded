@@ -126,6 +126,8 @@ enum guide_toast_kind {
     GUIDE_TOAST_SIGNIN,      // online gamertag when the system sign-in dialog closes
     GUIDE_TOAST_FRIEND,      // title "Friend Request", text who asked, hint where to answer (port/sdk/online/live.c)
     GUIDE_TOAST_NOTICE,      // server announcement / maintenance warning from Live heartbeat (port/sdk/online/live.c)
+    GUIDE_TOAST_CALLOUT,     // a bot callout the player made (port/sdk/online/mp_bots_callout.inl): short, silent, and
+                             // a newer one takes the place of any still waiting or showing
 };
 
 // Room for the toasts of a whole achievement write (Halo 3 writes one user's at a time: up to 79 with ODST DLC) and
@@ -140,6 +142,13 @@ enum guide_toast_kind {
     (GUIDE_TOAST_FADE_IN_MILLISECONDS + GUIDE_TOAST_HOLD_MILLISECONDS + GUIDE_TOAST_FADE_OUT_MILLISECONDS)
 #define GUIDE_TOAST_NOTICE_MILLISECONDS \
     (GUIDE_TOAST_FADE_IN_MILLISECONDS + GUIDE_TOAST_NOTICE_HOLD_MILLISECONDS + GUIDE_TOAST_FADE_OUT_MILLISECONDS)
+#define GUIDE_TOAST_CALLOUT_HOLD_MILLISECONDS 1500ul
+#define GUIDE_TOAST_CALLOUT_MILLISECONDS \
+    (GUIDE_TOAST_FADE_IN_MILLISECONDS + GUIDE_TOAST_CALLOUT_HOLD_MILLISECONDS + GUIDE_TOAST_FADE_OUT_MILLISECONDS)
+// How long a toast of `kind` shows, fades included.
+#define GUIDE_TOAST_KIND_MILLISECONDS(kind) \
+    ((kind) == GUIDE_TOAST_NOTICE ? GUIDE_TOAST_NOTICE_MILLISECONDS \
+     : (kind) == GUIDE_TOAST_CALLOUT ? GUIDE_TOAST_CALLOUT_MILLISECONDS : GUIDE_TOAST_MILLISECONDS)
 
 // Only 4-byte and char members: alike in both ABIs.
 typedef struct guide_toast {
