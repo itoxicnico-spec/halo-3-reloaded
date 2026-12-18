@@ -610,6 +610,7 @@ static int controller_state(port_dword user, port_input_gamepad *out)
         g_keyboard_present = has_keyboard;
         if (has_pad && held_controls(&pad) != 0)
             port_input_note_gamepad_activity();
+        port_input_gamepad_callout(has_pad && (pad.buttons & PORT_XINPUT_DPAD_UP) != 0);
     }
     if (has_pad && has_keyboard) {
         out->buttons = (unsigned short)(pad.buttons | keyboard.buttons);

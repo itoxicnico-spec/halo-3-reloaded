@@ -2,8 +2,8 @@
 // (Part of mp_bots.cpp, which includes this file. It is not compiled on its own.)
 //
 // Start Menu > Settings > Network > Bot Callouts ([network] bot_callouts: port_config_bot_callouts; off by default,
-// as Halo 3 has no callouts). With it on, the Callout binding (Keyboard & Mouse, T by default:
-// port_input_take_callout_press) tags what the player is aiming at:
+// as Halo 3 has no callouts). With it on, the Callout binding (Keyboard & Mouse, T by default) or a quick tap of a
+// controller's D-pad Up (port_input_take_callout_press) tags what the player is aiming at:
 //   - an enemy near the crosshair and in plain view of them: the nearest one or two free bots of the side go after him,
 //     a side of him each when there are two (plan_choose_lane), and the whole side knows where he is
 //     (plan_note_sighting, as if a teammate had called him out);
@@ -226,6 +226,12 @@ static void bot_callout_tick(long now_tick)
     real_point3d eye;
     real_vector3d aim;
     if (!bot_callout_caller(&caller, &eye, &aim))
+        return;
+    // (No bots in the match: nobody to call to, and nothing to say. D-pad Up is the Forge monitor's too.)
+    bool any_bots = false;
+    for (int b = 0; b < 16 && !any_bots; b++)
+        any_bots = g_obj_players[b].present && g_obj_players[b].bot;
+    if (!any_bots)
         return;
     const int side = g_obj_players[caller].side;
     if (!game_engine_has_teams() || plan_side_slot(side) < 0) {

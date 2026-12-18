@@ -85,7 +85,7 @@ static const port_setting_descriptor k_network_rows[] = {
       "Opt-in anonymous gameplay data sent after matches to improve bots. Off: nothing sent. Match Summary: compact stats (~15 KB). Full Recording: includes match playback (~400 KB).",
       { "off", "summary", "full" }, { "Off", "Match Summary", "Full Recording" } },
     { PORT_SETTING_BOT_CALLOUTS, "Bot Callouts",
-      "When you host a team game with bots, the Callout key (T) tags the enemy or the spot you aim at: a teammate bot goes after the enemy, or watches the spot.",
+      "When you host a team game with bots, the Callout key (T) or a quick tap of D-Pad Up tags the enemy or the spot you aim at: a teammate bot goes after the enemy, or watches the spot.",
       { "0", "1" }, { "Off", "On" } },
     { PORT_SETTING_UPNP, "Automatic Port Forwarding",
       "Asks your router (UPnP / NAT-PMP) to open the game's UDP port so other players connect to you directly.",

@@ -1169,6 +1169,20 @@ int port_input_keyboard_state(port_input_gamepad *out)
     return 1;
 }
 
+void port_input_gamepad_callout(int dpad_up_down)
+{
+    static int was_down;
+    static unsigned long down_at;
+    const unsigned long now = GetTickCount();
+    if (dpad_up_down && !was_down)
+        down_at = now;
+    // a tap, in play: D-pad Up held is push-to-talk, and in the menus it moves the selection
+    if (!dpad_up_down && was_down && now - down_at <= PORT_INPUT_CALLOUT_TAP_MS &&
+        port_kbm_uses_bindings(__atomic_load_n(&g_role, __ATOMIC_ACQUIRE)))
+        __atomic_store_n(&g_callout_pressed, 1, __ATOMIC_RELEASE);
+    was_down = dpad_up_down;
+}
+
 PORT_MS_ABI int port_input_take_callout_press(void)
 {
     return __atomic_exchange_n(&g_callout_pressed, 0, __ATOMIC_ACQ_REL);

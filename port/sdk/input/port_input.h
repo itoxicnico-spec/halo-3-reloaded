@@ -150,9 +150,15 @@ PORT_MS_ABI int port_input_modern_aiming(void);
 // above) and the motion since the last call (consumed; with raw mouse look the mouse motion is left to
 // port_input_mouse_look). Returns 0 when there is no keyboard (no window, no script).
 int port_input_keyboard_state(port_input_gamepad *out);
-// The Callout binding ([bindings] callout, default T) was pressed in play since the last call (consumed): 1, else 0.
-// Halo 3 never sees it; the bots' callouts read it (port/sdk/online/mp_bots_callout.inl), only with Bot Callouts on.
+// The Callout binding ([bindings] callout, default T) was pressed in play since the last call, or a controller's
+// D-pad Up was tapped (port_input_gamepad_callout) (consumed): 1, else 0. Halo 3 never sees it; the bots' callouts read
+// it (port/sdk/online/mp_bots_callout.inl), only with Bot Callouts on.
 PORT_MS_ABI int port_input_take_callout_press(void);
+// Controller 0's hardware gamepad's D-pad Up, each poll (xam.c): let go within PORT_INPUT_CALLOUT_TAP_MS of being
+// pressed, in play, it is a callout. Halo 3 still sees the press (D-pad held is push-to-talk), so a tap also keys the
+// microphone for a moment; a hold, to talk, is never a callout.
+#define PORT_INPUT_CALLOUT_TAP_MS 250ul
+void port_input_gamepad_callout(int dpad_up_down);
 // The keyboard's input is not the game's this poll (a guide dialog shows, the window lost focus: xam.c): no game
 // actions, and what is held now does nothing until it is let go.
 void port_input_keyboard_suppress(void);
