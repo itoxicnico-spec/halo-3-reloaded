@@ -4539,13 +4539,24 @@ static void nav_health_log(long now_tick)
     bot_tele_out(line);
 }
 
-static int resolve_bot_skill_tier(long player_abs_index, const s_player_identifier &pid)
+static int resolve_bot_skill_tier(long player_abs_index, const player_datum *pl)
 {
     // Baked-in per-bot skill from its persona (0=Casual, 1=Solid, 2=Competitive, 3=Ace).
+    const s_player_identifier &pid = pl->player_identifier;
     int persona_idx = (int)pid.data[4];
     int tier = (persona_idx >= 0 && persona_idx < k_bot_persona_count)
         ? (int)k_bot_personas[persona_idx].skill_tier
         : (int)((player_abs_index + 1) & 3);
+
+    // A bot that has climbed the ranks plays like it: its highest skill (1..50, the server's, from the matches it has
+    // won: mp_bots_profiles.inl) sets the least it plays at. Lieutenant (20) and up at least Solid, Major (30) and up
+    // at least Competitive, Colonel (40) and up Ace. A bot with no record yet, or offline, plays as its nature says.
+    const s_queried_player_global_statistics &gs = pl->configuration.client.global_statistics;
+    if (gs.valid) {
+        int floor = gs.highest_skill >= 40 ? 3 : gs.highest_skill >= 30 ? 2 : gs.highest_skill >= 20 ? 1 : 0;
+        if (tier < floor)
+            tier = floor;
+    }
 
     // Ranked playlists naturally raise the skill floor so bots stay competitive.
     const c_hopper_configuration *hopper = multiplayer_game_hoppers_get_current_hopper_configuration();
@@ -8131,7 +8142,7 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
         brain.still_tick = now_tick;
     }
     brain.last_tick = now_tick;
-    brain.skill_tier = resolve_bot_skill_tier(player_absolute_index, me->player_identifier);
+    brain.skill_tier = resolve_bot_skill_tier(player_absolute_index, me);
     // Its leanings as they stand this tick (all zero with the experiment off).
     bot_char_settle(g_char[player_absolute_index & 15], now_tick);
     g_char[player_absolute_index & 15].urgency = clampf(world_urgency(g_obj_players[player_absolute_index & 15].side), 0.0f, 1.0f);
