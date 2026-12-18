@@ -568,8 +568,10 @@ static bool bot_should_regroup(int self_abs, int side, long now_tick, s_bot_brai
 
 // Assigns a bot a distinct lateral lane (-1 left, 0 center, +1 right) among attacking teammates and returns
 // an intermediate lane waypoint when > 10 wu from `goal`, preventing single-file center conga-lines!
+// `side_of_enemy`: the side of an enemy the bot has agreed with its teammates to go round (plan_choose_lane in
+// mp_bots_plan.inl), 0 none. The wing on the way there is then that side too, not one by its number in the team.
 static bool bot_pick_lane_waypoint(int self_abs, int side, long now_tick, s_bot_brain &brain,
-    const real_point3d &my_pos, const real_point3d &goal, real_point3d *out_lane_pos)
+    const real_point3d &my_pos, const real_point3d &goal, real_point3d *out_lane_pos, int side_of_enemy)
 {
     if (!game_engine_has_teams() || g_nav.count <= 0) {
         brain.lane_node = -1;
@@ -608,7 +610,7 @@ static bool bot_pick_lane_waypoint(int self_abs, int side, long now_tick, s_bot_
 
     // Pattern across 4-man squad: rank 0 -> -1 (left), rank 1 -> +1 (right), rank 2 -> 0 (mid), rank 3 -> -1 (wide left)...
     static const int k_lane_pattern[4] = { -1, 1, 0, -1 };
-    int lane = k_lane_pattern[rank & 3];
+    int lane = side_of_enemy != 0 ? side_of_enemy : k_lane_pattern[rank & 3];
     if (lane == 0)
         return false; // center player takes the direct route
 

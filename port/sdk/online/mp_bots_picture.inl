@@ -436,6 +436,13 @@ static bool picture_choose(int b, long now_tick, int my_node, const s_bot_temper
         home = -1;
     g_pic_home[b] = (short)home;
 
+    // Somewhere it has just stood at more than once running: time to be somewhere else, however good it looks.
+    const s_bot_brain &br = g_brains[b];
+    const int stood_place = (!bot_ab_off(b, _bot_ab_restless) && br.hold_streak >= 2 && br.prev_hold_node >= 0 &&
+        br.prev_hold_node < g_nav.count && now_tick - br.prev_hold_end <= 300) ? place_of_node(br.prev_hold_node) : -1;
+    if (home == stood_place)
+        home = -1;
+
     int best = -1;
     float best_score = -1e30f, best_shoot = 0.0f, best_near = 0.0f;
     // Still on its way to what it chose before: that, without thinking again.
@@ -505,6 +512,8 @@ static bool picture_choose(int b, long now_tick, int my_node, const s_bot_temper
         // (Where it already is: the patient are inclined to stay, the rest to move on.)
         if (x == my_place)
             s += (patient > 0.0f) ? 0.9f * patient : -1.5f;
+        if (x == stood_place)
+            s -= 2.5f;
         // (Its own ground: worth a walk back to.)
         if (x == home)
             s += 1.5f + 2.0f * patient_up;
@@ -524,6 +533,8 @@ static bool picture_choose(int b, long now_tick, int my_node, const s_bot_temper
     if (best_near > 0.6f)
         hold_p *= 0.5f;
     out->hold = (best == home) || (bot_rand_float() < clampf(hold_p, 0.03f, 0.92f));
+    if (best == stood_place)
+        out->hold = false;
     if (kept) {
         out->hold = g_pic_commit_hold[b];
     } else {

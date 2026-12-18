@@ -1390,6 +1390,9 @@ struct s_bot_brain {
     long fight_spot_since_tick;       // when the bot set off for the spot it is heading up to
     float last_known_enemy_shield;    // how much shield the enemy being fought had when last seen
     long hold_shift_tick;
+    int prev_hold_node;               // the spot of the last lookout it held (-1 none), until when, and how many
+    long prev_hold_end;               // holds running it has taken there: the same spot again soon is a short look,
+    int hold_streak;                  // not another long stand
     // Grenades and other things about to explode nearby
     long hazard_object;
     long hazard_seen_tick;
@@ -1495,6 +1498,7 @@ struct s_bot_brain {
     real_point3d plan_pos;            // where it leads
     long plan_pos_tick;               // when what that rests on was seen
     int plan_node;                    // the waypoint picked for it (-1: plan_pos as it is)
+    int plan_lane;                    // which side of the enemy it goes round with teammates on him (-1, +1; 0 none)
     int plan_stage;
     long plan_since, plan_review_tick, plan_think_tick;
     float plan_best_dist;             // the nearest it has got, and when it last got nearer
@@ -6250,6 +6254,8 @@ enum {
     _bot_ab_blade = 1048576,  // the sword by the game's own lunge rule: swing when the game gives the lunge (off: from 2.4 wu, as before)
     _bot_ab_reflex = 4194304, // reaction times that differ by bot and each time, a ping, prompts answered late (mp_bots_reflex.inl)
     _bot_ab_places = 2097152, // the map as places and a picture of where the enemy is (mp_bots_places.inl, mp_bots_picture.inl; off: as before)
+    _bot_ab_lanes = 8388608,  // teammates on one enemy split round both sides of him, and keep to that side on the way (off: as before)
+    _bot_ab_restless = 16777216, // no long stand at the same lookout twice running; an unseen enemy does not excuse standing still (off: as before)
 };
 
 static int bot_sim_ab_mask(void)
@@ -8064,6 +8070,7 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
         brain.plan_mate = -1;
         brain.plan_node = -1;
         brain.control_pad_idx = -1;
+        brain.prev_hold_node = -1;
         brain.spawn_tick = now_tick;
         brain.regroup_until_tick = 0;
         brain.regroup_cd_tick = 0;
@@ -9753,6 +9760,21 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
                     brain.hold_until_tick = now_tick + 60 + (long)(bot_rand() % 60u);
                 else if (task.kind == _bot_task_guard)
                     brain.hold_until_tick = now_tick + (alert ? 150 + (long)(bot_rand() % 120u) : 120 + (long)(bot_rand() % 150u));
+                // The same lookout again, straight after standing at it: a short look round, not another long stand.
+                // Seen from outside, a bot that keeps choosing to stay where it is just stands there for most of a
+                // minute. And no one stand of more than eighteen seconds.
+                if (!bot_ab_off(player_absolute_index, _bot_ab_restless)) {
+                    bool again = (brain.prev_hold_node >= 0 && brain.prev_hold_node < g_nav.count &&
+                        now_tick - brain.prev_hold_end <= 300 &&
+                        vec_dist(g_nav.nodes[brain.prev_hold_node].pos, g_nav.nodes[brain.hold_node].pos) < 6.0f);
+                    brain.hold_streak = again ? brain.hold_streak + 1 : 1;
+                    if (brain.hold_streak >= 2)
+                        brain.hold_until_tick = now_tick + 60 + (long)(bot_rand() % 60u);
+                    else if (brain.hold_until_tick > now_tick + 540)
+                        brain.hold_until_tick = now_tick + 540;
+                    brain.prev_hold_node = brain.hold_node;
+                    brain.prev_hold_end = brain.hold_until_tick;
+                }
                 brain.hold_spot = g_nav.nodes[brain.hold_node].pos;
                 brain.hold_shift_tick = now_tick + 45;
                 brain.watch_next_tick = 0;
@@ -9761,6 +9783,8 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
                 roam_ready = true;
                 tele_event(now_tick, player_absolute_index, "hold", brain.hold_node,
                     (long)(g_nav.nodes[brain.hold_node].vantage * 100.0f));
+                if (brain.hold_streak >= 2)
+                    tele_event(now_tick, player_absolute_index, "holdagain", brain.hold_node, brain.hold_streak);
             } else {
                 s_pic_choice pick;
                 memset(&pick, 0, sizeof(pick));
@@ -10108,8 +10132,10 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
             mode = holding ? _bot_mode_hold : _bot_mode_roam;
         } else if (pushing_forward && !urgent_push) {
             real_point3d lane_pos = my_pos;
+            const int side_of_enemy = (intent_kind == _intent_plan &&
+                (brain.plan_kind == _plan_push || brain.plan_kind == _plan_support)) ? brain.plan_lane : 0;
             if (bot_pick_lane_waypoint((int)player_absolute_index, my_side_t, now_tick, brain,
-                    my_pos, nav_target, &lane_pos))
+                    my_pos, nav_target, &lane_pos, side_of_enemy))
             {
                 nav_target = lane_pos;
             }
@@ -11590,7 +11616,11 @@ extern "C" bool port_bot_ai_generate_action(long player_absolute_index, void *ou
     {
         // (Off the ground counts too: a bot wedged on a lip the game takes for mid-air hangs there motionless. One
         // really in the air has moved well over a unit in four seconds.)
-        bool idle_ok = holding || best_enemy_unit || retreating || in_vehicle || on_portal_ride || !has_nav_target;
+        // (An enemy it means to fight is a reason to stand only while some enemy is in sight: one it has lost and is
+        // still set on, with nobody in view, leaves it standing about waiting for him, and that is idling too.)
+        const bool fighting_in_view = best_enemy_unit &&
+            (enemies_visible_count > 0 || bot_ab_off(player_absolute_index, _bot_ab_restless));
+        bool idle_ok = holding || fighting_in_view || retreating || in_vehicle || on_portal_ride || !has_nav_target;
         bool far_to_go = (task.kind != _bot_task_none && vec_dist(my_pos, task.pos) > 3.0f) ||
             (brain.route_step_node >= 0 && vec_dist(my_pos, nav_target) > 0.6f);
         if (idle_ok || !far_to_go || brain.idle_watch_tick == 0 || now_tick < brain.idle_watch_tick ||

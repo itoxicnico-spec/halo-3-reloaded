@@ -235,17 +235,80 @@ static int plan_others_on(int self, int side, int kind, int enemy, const real_po
 
 // ---- Where to go for it ----
 
+// Where the side is, for left and right to mean the same to all of it: the middle of its living players (the bot's own
+// spot if it is alone). Left and right are then as seen from there looking at the enemy.
+static real_point3d plan_side_ref(int side, const real_point3d &fallback)
+{
+    real_point3d sum = { 0.0f, 0.0f, 0.0f };
+    int n = 0;
+    for (int m = 0; m < 16; m++) {
+        const s_obj_player &o = g_obj_players[m];
+        if (!o.present || !o.alive || o.side != side)
+            continue;
+        sum.x += o.pos.x;
+        sum.y += o.pos.y;
+        sum.z += o.pos.z;
+        n++;
+    }
+    if (n == 0)
+        return fallback;
+    real_point3d ref = { sum.x / (float)n, sum.y / (float)n, sum.z / (float)n };
+    return ref;
+}
+
+// Which way round an enemy (or to a spot) the bot goes, with others of the side going for him too: whichever side
+// has fewer of them on it, so two go left and two go right rather than all four the same way. Even, it keeps to the
+// side it is on already. Alone on him, one who would sooner go straight at people does. Each bot knows the others'
+// sides the way teammates would, by saying so. Team games only. 0: no side, straight at him.
+static int plan_choose_lane(int self, int side, const real_point3d &my_pos, int enemy, const real_point3d &target,
+    const real_point3d &ref, float flank_lean)
+{
+    if (plan_side_slot(side) < 0 || bot_ab_off(self, _bot_ab_lanes))
+        return 0;
+    int left = 0, right = 0;
+    for (int b = 0; b < 16; b++) {
+        const s_bot_brain &o = g_brains[b];
+        if (b == self || !o.alive || o.side != side || o.plan_lane == 0)
+            continue;
+        if (o.plan_kind != _plan_support && o.plan_kind != _plan_push)
+            continue;
+        if ((enemy >= 0 && o.plan_player == enemy) || vec_dist_2d(o.plan_pos, target) < 18.0f) {
+            if (o.plan_lane < 0)
+                left++;
+            else
+                right++;
+        }
+    }
+    if (left + right == 0 && flank_lean < -0.2f)
+        return 0;
+    if (left != right)
+        return left < right ? -1 : 1;
+    float rx = target.x - ref.x, ry = target.y - ref.y;
+    float across = (my_pos.x - target.x) * -ry + (my_pos.y - target.y) * rx;
+    return across >= 0.0f ? 1 : -1;
+}
+
 // A waypoint to take on an enemy from: between `min_r` and `max_r` from him, off to the side of the teammate already
 // at him (`mate`, if any) rather than beside the teammate, near the bot, a little raised if possible, and with a clear
-// view of him. -1 when nothing will do (then the bot simply goes at him).
+// view of him. With a `lane` (plan_choose_lane), on that side of him as seen from `ref`. -1 when nothing will do
+// (then the bot simply goes at him).
 static int plan_pick_flank(const real_point3d &my_pos, const real_point3d &enemy, const real_point3d *mate,
-    float min_r, float max_r, long self_abs, long now_tick)
+    float min_r, float max_r, long self_abs, long now_tick, int lane, const real_point3d &ref)
 {
     struct s_cand { short node; float score; };
     s_cand top[8];
     int top_count = 0;
     float mate_yaw = mate ? atan2f(mate->y - enemy.y, mate->x - enemy.x) : 0.0f;
     float my_d = vec_dist_2d(my_pos, enemy);
+    // (The line from the side to him, for which side of it a waypoint is on.)
+    float lx = enemy.x - ref.x, ly = enemy.y - ref.y;
+    float ll = sqrtf(lx * lx + ly * ly);
+    if (ll < 1.0f)
+        lane = 0;
+    else {
+        lx /= ll;
+        ly /= ll;
+    }
     for (int i = 0; i < g_nav.count; i++) {
         const s_bot_waypoint &wp = g_nav.nodes[i];
         if (wp.kind == 5 || wp.neighbor_count == 0)
@@ -257,12 +320,17 @@ static int plan_pick_flank(const real_point3d &my_pos, const real_point3d &enemy
         if (d < min_r || d > max_r)
             continue;
         float from_me = vec_dist_2d(wp.pos, my_pos);
-        if (from_me > my_d + 6.0f)
+        if (from_me > my_d + (lane != 0 ? 10.0f : 6.0f))
             continue; // (the far side of him: through him to get there)
         float score = -from_me * 0.06f + clampf(dz, -1.0f, 3.0f) * 0.4f;
         if (mate) {
             float off = fabsf(angle_diff(mate_yaw, atan2f(wp.pos.y - enemy.y, wp.pos.x - enemy.x)));
             score += 2.5f * sinf(off > 1.57f ? 1.57f : off) - (off < 0.5f ? 2.0f : 0.0f);
+        }
+        if (lane != 0) {
+            // How far round to its side of him, from straight in front (0) to square on (1); the wrong side, less.
+            float across = ((wp.pos.x - enemy.x) * -ly + (wp.pos.y - enemy.y) * lx) / (d > 0.1f ? d : 0.1f) * (float)lane;
+            score += across > 0.0f ? 2.2f * across : 2.5f * across - 1.0f;
         }
         score -= 4.0f * bot_spot_claimed(i, self_abs, now_tick, 5.0f);
         int k = top_count < 8 ? top_count : 7;
@@ -395,6 +463,7 @@ static void plan_end(s_bot_brain &brain, const s_plan_ctx &c, int why)
     brain.plan_player = -1;
     brain.plan_mate = -1;
     brain.plan_node = -1;
+    brain.plan_lane = 0;
     brain.control_pad_idx = -1;
     brain.plan_think_tick = c.now_tick + ((why == 31 || why == 33) ? 30 : 10);
 }
@@ -733,14 +802,19 @@ static bool bot_plan_tick(s_bot_brain &brain, const s_plan_ctx &c, real_point3d 
                 plan_end(brain, c, 4);
         } else {
             bool same = (best_kind == brain.plan_kind && best_player == brain.plan_player);
+            int lane = 0;
             if (!same) {
                 // Where exactly: off to the side of a teammate's enemy, near where the side saw one, out of a
-                // vehicle's sight.
-                if (best_kind == _plan_support) {
-                    const real_point3d *mp = (best_mate >= 0) ? &g_obj_players[best_mate].pos : 0;
-                    best_node = plan_pick_flank(c.my_pos, best_pos, mp, 6.0f, 16.0f, c.abs, now);
-                } else if (best_kind == _plan_push) {
-                    best_node = plan_pick_flank(c.my_pos, best_pos, 0, 4.0f, 12.0f, c.abs, now);
+                // vehicle's sight. Going for an enemy, round the side of him fewer of its teammates are taking.
+                if (best_kind == _plan_support || best_kind == _plan_push) {
+                    const real_point3d ref = plan_side_ref(c.side, c.my_pos);
+                    lane = plan_choose_lane(c.abs, c.side, c.my_pos, best_player, best_pos, ref, tp.flank);
+                    if (best_kind == _plan_support) {
+                        const real_point3d *mp = (best_mate >= 0) ? &g_obj_players[best_mate].pos : 0;
+                        best_node = plan_pick_flank(c.my_pos, best_pos, mp, 6.0f, 16.0f, c.abs, now, lane, ref);
+                    } else {
+                        best_node = plan_pick_flank(c.my_pos, best_pos, 0, 4.0f, 12.0f, c.abs, now, lane, ref);
+                    }
                 } else if (best_kind == _plan_relocate) {
                     best_node = plan_pick_relocate(c.my_pos, brain.big_pos, c.side, c.abs, now);
                     if (best_node < 0)
@@ -749,9 +823,14 @@ static bool bot_plan_tick(s_bot_brain &brain, const s_plan_ctx &c, real_point3d 
                 if (best_kind != _plan_none && brain.plan_kind != _plan_none)
                     plan_end(brain, c, 4);
             }
-            if (best_kind != _plan_none)
+            if (best_kind != _plan_none) {
                 plan_start(brain, c, best_kind, best_player, best_mate, same ? brain.plan_pos : best_pos, best_pos_tick,
                     same ? brain.plan_node : best_node);
+                if (!same && lane != 0) {
+                    brain.plan_lane = lane;
+                    tele_event(now, c.abs, "lane", lane, best_player);
+                }
+            }
         }
     }
 
